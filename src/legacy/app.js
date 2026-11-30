@@ -232,7 +232,10 @@ const TBLDEF={
     push:r=>{ const m=window.__olVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__olVm; return m?m.getRows():[]; }, blank:()=>['',''], inputCols:[0,1]}
 };
-function tblSnap(){ const out={}; Object.keys(TBLDEF).forEach(id=>{ out[id]=[...document.querySelectorAll('#'+id+' tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
+function tblSnap(){ let old={}; try{ old=JSON.parse(localStorage.getItem(TBLKEY)||'{}')||{}; }catch(e){}
+  /* een tabel van een tool die nog niet is opgezet (S125) staat niet in de pagina: zijn bewaarde rijen blijven staan */
+  const out={}; Object.keys(old).forEach(id=>{ if(Array.isArray(old[id])&&!document.getElementById(id)) out[id]=old[id]; });
+  Object.keys(TBLDEF).forEach(id=>{ if(!document.getElementById(id)) return; out[id]=[...document.querySelectorAll('#'+id+' tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
   out.reeks=reeksCounts; out.plate=Object.assign(wState(),{title:($('#w-title')||{}).value}); out.curve={model:$('#s-model').value,unit:$('#s-unit').value,blank:$('#s-blank').checked,logx:$('#s-logx').checked}; return out; }
 function tblRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
   Object.entries(TBLDEF).forEach(([id,def])=>{ const rows=d[id]; if(!Array.isArray(rows)||!rows.length) return; const vals=rows.map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft een set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else $('#'+id+' tbody').innerHTML=vals.map(def.row).join(''); });

@@ -13,6 +13,8 @@ Laadt de app in het Nederlands en het Engels en controleert:
 - de gel-editor verwerkt de realistische testgel (rechtzetten, lanen, banden, meten) binnen GEL_MS (standaard 1000 ms) (S135);
 - typen in de zwaarste tools geeft binnen INP_MS (standaard 100 ms) een nieuw beeld (Event Timing, zoals INP) (S135);
 - in GitHub Actions komt een tabel met alle metingen in de samenvatting van de run (GITHUB_STEP_SUMMARY) (S136);
+- het opstarten (fase 10): tijd van start() en de hele opstartvolgorde, DOM-knopen en JS-heap direct na het laden;
+  de knopen blijven onder LABKIT_DOM (standaard 30000), de opstartvolgorde onder LABKIT_INIT_MS (standaard 1500 ms);
 - geen scriptfouten.
 Gebruik: python tests/perf_budget.py            (exitcode 1 bij problemen)
          python tests/perf_budget.py --baseline legt de huidige groottes vast als nieuwe basis (na een bewuste groei)
@@ -76,6 +78,40 @@ def aln():
     issues += ['scriptfout: ' + e for e in errs]
     print(f"[aln] 60 x 5000 kolommen: {r['rows']} rijen in de DOM, scrollstap p95 {r['p95']:.1f} ms" + ('' if issues else ', in orde'))
     ROWS.append(('Alignmentviewer scrollstap p95', f"{r['p95']:.1f} ms", f'{ALN_FRAME_MS:g} ms'))
+    return issues
+
+INIT_MS = float(os.environ.get('LABKIT_INIT_MS', '1500'))
+DOM_MAX = int(os.environ.get('LABKIT_DOM', '30000'))
+
+def startup():
+    """Opstarten zonder iets te openen (beste van drie): start() (de componenten opzetten), de hele
+    opstartvolgorde (lk-init0 tot lk-init1 in src/legacy/init.js), DOM-knopen, opgezette Vue-apps, heap."""
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1400, 'height': 900})
+        pg.add_init_script("try{localStorage.clear();localStorage.setItem('labkit:v1:lang','nl')}catch(e){}")
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        cdp = pg.context.new_cdp_session(pg)
+        best = None
+        for _ in range(3):
+            pg.goto('about:blank'); pg.goto(URL); pg.wait_for_load_state('load')
+            r = pg.evaluate("""()=>{ const m=n=>performance.getEntriesByName(n)[0].startTime;
+              return {mount:m('lk-mount')-m('lk-init0'), init:m('lk-init1')-m('lk-init0'),
+                      nodes:document.getElementsByTagName('*').length,
+                      apps:document.querySelectorAll('[data-v-app]').length}; }""")
+            if best is None or r['init'] < best['init']: best = r
+        cdp.send('HeapProfiler.collectGarbage')
+        best['heap'] = cdp.send('Runtime.getHeapUsage')['usedSize'] / 2**20
+        b.close()
+    issues = []
+    if best['init'] > INIT_MS: issues.append(f"opstartvolgorde {best['init']:.0f} ms > {INIT_MS:.0f} ms")
+    if best['nodes'] > DOM_MAX: issues.append(f"{best['nodes']} DOM-knopen na het laden > {DOM_MAX}")
+    issues += ['scriptfout: ' + e for e in errs]
+    print(f"[start] componenten opzetten {best['mount']:.0f} ms, hele opstartvolgorde {best['init']:.0f} ms, "
+          f"{best['nodes']} DOM-knopen, {best['apps']} Vue-apps opgezet, heap {best['heap']:.1f} MB" + ('' if issues else ', in orde'))
+    ROWS.append(('Opstarten: componenten opzetten', f"{best['mount']:.0f} ms", '—'))
+    ROWS.append(('Opstarten: hele opstartvolgorde', f"{best['init']:.0f} ms", f'{INIT_MS:.0f} ms'))
+    ROWS.append(('DOM-knopen na het laden', str(best['nodes']), str(DOM_MAX)))
+    ROWS.append(('JS-heap na het laden', f"{best['heap']:.1f} MB", '—'))
     return issues
 
 SIZES = ['web/index.html', 'web/i18n-en.js']
@@ -209,6 +245,7 @@ def sanger(worker=True):
 
 def main():
     issues = size()
+    issues += startup()
     for lang in ('nl', 'en'):
         issues += [f'[{lang}] {i}' for i in run(lang)]
     issues += aln()
@@ -226,4 +263,5 @@ def main():
 
 if __name__ == '__main__':
     if '--sanger' in sys.argv: sanger(True); sanger(False); sys.exit(0)
+    if '--start' in sys.argv: [print(i) for i in startup()]; sys.exit(0)
     main()
