@@ -94,8 +94,20 @@ export function mountTool(sel, options, opts = {}) {
    bv. vm => vm.draw(). lkLazy(tool): wacht deze tool nog? */
 const LAZY = {}, MOUNTED = {};
 export function mountLazy(tool, sel, options, opts, onCalc) {
-  LAZY[tool] = () => { delete LAZY[tool]; return (MOUNTED[tool] = mountTool(sel, options, opts)); };
-  calc[tool] = e => { const m = lkEnsureTool(tool); if (onCalc && m && m.vm) onCalc(m.vm, e); };
+  lazyRun(tool, () => mountTool(sel, options, opts), onCalc && ((m, e) => { if (m && m.vm) onCalc(m.vm, e); }));
+}
+/* hetzelfde voor een tool die meer doet dan één component opzetten (de gel-editor: vijftien
+   componenten en de demo-gel, S127); fn() geeft terug wat lkEnsureTool() daarna teruggeeft,
+   onCalc(wat fn gaf, e) is wat calc[tool] daarna doet */
+export function lazyRun(tool, fn, onCalc) {
+  LAZY[tool] = () => {
+    delete LAZY[tool];
+    MOUNTED[tool] = fn() || {};
+    /* de bewaarde rijen van de tabellen die nu op de pagina staan (src/legacy/app.js) */
+    if (window.lkBooted && typeof tblRestoreLate === 'function') tblRestoreLate();
+    return MOUNTED[tool];
+  };
+  calc[tool] = e => { const m = lkEnsureTool(tool); if (onCalc) onCalc(m, e); };
 }
 export function lkEnsureTool(tool) { return LAZY[tool] ? LAZY[tool]() : (MOUNTED[tool] || null); }
 export const lkLazy = tool => !!LAZY[tool];

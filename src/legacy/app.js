@@ -223,8 +223,8 @@ const TBLDEF={
     push:r=>{ lkEnsureTool('pcr'); const m=window.__pcrVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__pcrVm; return m?m.getRows():[]; }, blank:()=>['','','','µL'], inputCols:[0,1,2]},
   /* de rijen worden door de Vue-component bijgehouden; set() en push() gaan daarheen */
-  'o-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__oplosVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__oplosVm; if(m) m.pushRow(r); }},
+  'o-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('oplossing'); const m=window.__oplosVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('oplossing'); const m=window.__oplosVm; if(m) m.pushRow(r); }},
   'wb-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.setRows(v); },
     push:r=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__wbVm; return m?m.getRows():[]; }, blank:()=>['','','','0'], inputCols:[0,1,2]},
@@ -236,17 +236,29 @@ function tblSnap(){ let old={}; try{ old=JSON.parse(localStorage.getItem(TBLKEY)
   /* een tabel van een tool die nog niet is opgezet (S125) staat niet in de pagina: zijn bewaarde rijen blijven staan */
   const out={}; Object.keys(old).forEach(id=>{ if(Array.isArray(old[id])&&!document.getElementById(id)) out[id]=old[id]; });
   Object.keys(TBLDEF).forEach(id=>{ if(!document.getElementById(id)) return; out[id]=[...document.querySelectorAll('#'+id+' tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
-  out.reeks=reeksCounts; out.plate=Object.assign(wState(),{title:($('#w-title')||{}).value}); out.curve={model:$('#s-model').value,unit:$('#s-unit').value,blank:$('#s-blank').checked,logx:$('#s-logx').checked}; return out; }
-function tblRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
-  Object.entries(TBLDEF).forEach(([id,def])=>{ const rows=d[id]; if(!Array.isArray(rows)||!rows.length) return; const vals=rows.map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft een set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else $('#'+id+' tbody').innerHTML=vals.map(def.row).join(''); });
-  if(d.curve&&window.__curveVm) window.__curveVm.setOpts(d.curve);
-  if(d.reeks&&typeof d.reeks==='object'){ reeksCounts=d.reeks; buildReeks(); }
+  out.reeks=reeksCounts;
+  /* Plaatindeling en Standaardcurve wachten tot ze open gaan (S127): dan blijft wat bewaard was staan */
+  out.plate=wPld?Object.assign(wState(),{title:($('#w-title')||{}).value}):old.plate; out.curve=$('#s-model')?{model:$('#s-model').value,unit:$('#s-unit').value,blank:$('#s-blank').checked,logx:$('#s-logx').checked}:old.curve; return out; }
+/* Alleen tabellen die op de pagina staan: een tool die nog wacht (S125–S127) krijgt zijn rijen
+   bij het opzetten via tblRestoreLate(), die lazyRun() in src/lib/bridge.js aanroept. */
+const TBLDONE=new Set();
+function tblRestoreOne(d,id){ const def=TBLDEF[id], rows=d[id]; TBLDONE.add(id); if(!def||!Array.isArray(rows)||!rows.length) return; const vals=rows.map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft een set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else $('#'+id+' tbody').innerHTML=vals.map(def.row).join(''); }
+function tblRestoreLate(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
+  Object.keys(TBLDEF).forEach(id=>{ if(!TBLDONE.has(id)&&document.getElementById(id)) tblRestoreOne(d,id); }); tblRestoreExtra(d); }
+/* de instellingen van Standaardcurve en de plaat van Plaatindeling, zodra die tool er is */
+let CURVEDONE=false, PLATEDONE=false;
+function tblRestoreExtra(d){
+  if(!CURVEDONE&&window.__curveVm){ CURVEDONE=true; if(d.curve) window.__curveVm.setOpts(d.curve); }
   /* oudere sessies bewaarden de tekst per putje apart onder pstore 'wt' en kenden geen
      vals of seed; die vorm wordt hier omgezet naar de toestand van de plaatontwerper */
-  if(d.plate&&d.plate.wells&&wPld){ const oldTxt=pstore.get().wt;
+  if(!PLATEDONE&&wPld){ PLATEDONE=true; if(d.plate&&d.plate.wells){ const oldTxt=pstore.get().wt;
     wPld.set({fmt:d.plate.fmt,wells:d.plate.wells,vals:d.plate.vals||oldTxt||{},seed:d.plate.seed,
       groups:d.plate.groups&&d.plate.groups.length?d.plate.groups:null});
-    if(d.plate.title!=null){ const el=$('#w-title'); if(el){ el.value=d.plate.title; el.dispatchEvent(new Event('input',{bubbles:true})); } } } }
+    if(d.plate.title!=null){ const el=$('#w-title'); if(el){ el.value=d.plate.title; el.dispatchEvent(new Event('input',{bubbles:true})); } } } } }
+function tblRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
+  Object.keys(TBLDEF).forEach(id=>{ if(document.getElementById(id)) tblRestoreOne(d,id); });
+  tblRestoreExtra(d);
+  if(d.reeks&&typeof d.reeks==='object'){ reeksCounts=d.reeks; buildReeks(); } }
 let lastTbl='', tblDirty=false; ['input','change','click'].forEach(ev=>document.addEventListener(ev,()=>{ tblDirty=true; },true));
 setInterval(()=>{ try{ const t=JSON.stringify(tblSnap()); if(t!==lastTbl){ if(tblDirty) localStorage.setItem(TBLKEY,t); lastTbl=t; } }catch(e){} },1500);
 $('#reset-store').addEventListener('click',()=>{ try{ localStorage.removeItem(TBLKEY); }catch(e){} },true);
@@ -641,6 +653,7 @@ live({
   TBLDEF: () => TBLDEF,
   tblSnap: [() => tblSnap, v => { tblSnap = v; }],
   tblRestore: [() => tblRestore, v => { tblRestore = v; }],
+  tblRestoreLate: () => tblRestoreLate,
   lastTbl: [() => lastTbl, v => { lastTbl = v; }],
   tblDirty: [() => tblDirty, v => { tblDirty = v; }],
   gammaln: [() => gammaln, v => { gammaln = v; }],

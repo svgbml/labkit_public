@@ -85,7 +85,7 @@ DOM_MAX = int(os.environ.get('LABKIT_DOM', '30000'))
 
 # tools die bewust direct opgezet worden: de app-schil, de gelfoto-editor, Oplossing (bufImg bij het
 # opstarten), Plaatindeling en Curve (tblSnap leest ze elke 1,5 s), de timers en het rapport
-EAGER = {'start', 'inst', 'gelfoto', 'oplossing', 'plaat', 'curve', 'timers', 'report'}
+EAGER = {'start', 'inst', 'timers', 'report'}  # de app-schil (S127: gel-editor, oplossing, curve en plaat zijn ook lui)
 
 def startup():
     """Opstarten zonder iets te openen (beste van drie): start() (de componenten opzetten), de hele

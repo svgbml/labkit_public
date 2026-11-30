@@ -53,3 +53,14 @@ workflow change.
   so start-up stays lazy. A static map would have to be kept in step with every tool's ids by hand.
 - **Undo:** in `toolOf()`, drop the `allWoken` branch; then build an id → tool map (for example at
   build time from `src/shell/sections/` and the components) if run operations need to stay lazy.
+
+### S127: templates for hidden tools
+- **Question:** the old plan moved hidden tools into `<template>`. After lazy mounting, is that
+  still worth building?
+- **Chosen:** no. Only qPCR-plaatindeling is above the ~200-node line from the re-plan (224 nodes,
+  its plate designer), and all hidden tools together hold 3 084 of the 4 435 nodes at load.
+- **Why:** what is left per tool is its heading and source line, which the start-up translation
+  and the search read. Moving those into templates would save a few thousand cheap nodes and add a
+  second way to render a tool. The memory and start-up gains came from lazy mounting.
+- **Undo / later:** if a future measurement wants fewer nodes, build qPCR's plate designer in
+  `calc.qplate` on first open instead of at module load (`src/legacy/nt/46_qplate.js`).

@@ -301,16 +301,7 @@ LKUI.etable = {
       };
       if (props.addId && typeof ADDBTN !== 'undefined') ADDBTN[props.tableId] = '#' + props.addId;
     };
-    /* tblRestore() zet bij het opstarten de bewaarde tabellen terug; een tool die pas later
-       opgezet wordt (S125) haalt zijn eigen rijen daarna zelf op */
-    onMounted(() => {
-      hooks();
-      if (!window.lkBooted || typeof TBLKEY === 'undefined') return;
-      try {
-        const d = JSON.parse(localStorage.getItem(TBLKEY) || 'null'), r = d && d[props.tableId], n = TBLDEF[props.tableId].num;
-        if (Array.isArray(r) && r.length) setRows(r.map(x => x.map((v, i) => (n.includes(i) ? (v === '' ? NaN : num(v)) : v))));
-      } catch (e) {}
-    });
+    onMounted(hooks);
     /* de kolommen kunnen van vorm veranderen (een tool met een keuzelijst erboven), dus de
        haken worden opnieuw gezet als dat gebeurt */
     watch(() => props.cols, hooks);

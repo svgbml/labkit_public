@@ -2,7 +2,7 @@
    Elke tool heeft een eigen host in de pagina (src/shell/sections/), bij de kop en de bronregel
    die gewone HTML blijven. calc[tool] blijft bestaan omdat de rest van de app dat aanroept na het
    delen van een link, ongedaan maken en bij het openen; een component rekent zelf opnieuw. */
-import {mountTool, mountLazy} from './lib/bridge.js';
+import {mountTool, mountLazy, lazyRun} from './lib/bridge.js';
 import Sigfig from './tools/Sigfig.vue';
 import Zprime from './tools/Zprime.vue';
 import Pipkeus from './tools/Pipkeus.vue';
@@ -145,8 +145,9 @@ export function start() {
   /* Oplossing & buffer houdt de rijen van #o-tbl bij. web/index.html heeft die component nodig:
      loadRecipe() zet er een recept in, en TBLDEF['o-tbl'] zet er een opgeslagen tabel in terug of
      duwt er een rij uit het molmassa-gereedschap in. Daarom staat de instantie op window. */
-  const op = mountTool('#o-app', Oplossing);
-  if (op) window.__oplosVm = op.vm;
+  /* S127: pas bij het openen; calc.oplossing tekent daarna het stappenschema (bufImg) */
+  lazyRun('oplossing', () => { const op = mountTool('#o-app', Oplossing); if (op) window.__oplosVm = op.vm; return op; },
+    () => { try { bufImg(); } catch (e) {} });
 
   /* Buffercapaciteit tekent een curve, dus calc.bufcap() laat de component opnieuw tekenen;
      Oplosbaarheid heeft geen tekening en rekent zelf al opnieuw. */
@@ -223,8 +224,7 @@ export function start() {
 
   /* Standaardcurve tekent een grafiek, dus calc.curve() laat de component opnieuw tekenen. fitCurve()
      blijft in web/index.html. De tabellen #s-std en #s-unk zijn <lk-etable> met berekende kolommen. */
-  const cu = mountTool('#cu-app', Curve);
-  calc.curve = () => { if (cu && cu.vm) cu.vm.draw(); };
+  mountLazy('curve', '#cu-app', Curve, undefined, vm => vm.draw());
 
   /* ELISA tekent een curve op een canvas, dus calc.elisa() laat de component opnieuw tekenen. */
   mountLazy('elisa', '#el-app', Elisa, undefined, vm => vm.draw());
@@ -381,7 +381,7 @@ export function start() {
   /* Plaatindeling: de bediening zit in de component; de gedeelde plaatontwerper (#w-pld) en de
      tekening (#w-cv) komen uit src/engines/plate.js en worden in mounted() gebouwd.
      calc.plaat() (= plateImg()) staat in src/engines/plate.js. */
-  mountTool('#w-app', Plaatindeling);
+  { const plateCalc = calc.plaat; lazyRun('plaat', () => mountTool('#w-app', Plaatindeling), (m, e) => plateCalc(e)); }
   /* Statistiek tekent bij de ANOVA staafjes, dus calc.stat() laat de component opnieuw tekenen;
      de rest van de uitkomst volgt uit de velden en rekent zichzelf opnieuw. */
   mountLazy('stat', '#st-app', Stat, undefined, vm => vm.draw());
@@ -398,21 +398,27 @@ export function start() {
      de panelen en de bronregel blijven gewone HTML. window.__gfRefresh laat de motor ze alle
      bijwerken: gf is geen reactief object, dus Vue ziet een verandering erin niet zelf. */
   window.__gfRefresh = gfRefresh;
-  mountTool('#gf-app-guide', GfGuide);
-  mountTool('#gf-app-hist', GfHistory);
-  mountTool('#gf-app-img', GfImage);
-  mountTool('#gf-app-lib', GfLibrary);
-  mountTool('#gf-app-dist', GfDist);
-  mountTool('#gf-app-lanes', GfLanes);
-  mountTool('#gf-app-annot', GfAnnot);
-  mountTool('#gf-app-lad', GfLadder);
-  mountTool('#gf-app-virt', GfVirtual);
-  mountTool('#gf-app-dens', GfDens);
-  mountTool('#gf-app-bands', GfBands);
-  mountTool('#gf-app-marks', GfMarks);
-  mountTool('#gf-app-res', GfResult);
-  mountTool('#gf-app-fmt', GfFormat);
-  mountTool('#gf-app-link', GfLink);
+  /* S127: de editor en zijn demo-gel (gfDemo, het grootste geheugenpiek bij het opstarten) pas
+     bij het eerste openen, of als iets een gel in de editor laadt (gfLoadCanvas) */
+  const gfCalc = calc.gelfoto;
+  lazyRun('gelfoto', () => {
+    mountTool('#gf-app-guide', GfGuide);
+    mountTool('#gf-app-hist', GfHistory);
+    mountTool('#gf-app-img', GfImage);
+    mountTool('#gf-app-lib', GfLibrary);
+    mountTool('#gf-app-dist', GfDist);
+    mountTool('#gf-app-lanes', GfLanes);
+    mountTool('#gf-app-annot', GfAnnot);
+    mountTool('#gf-app-lad', GfLadder);
+    mountTool('#gf-app-virt', GfVirtual);
+    mountTool('#gf-app-dens', GfDens);
+    mountTool('#gf-app-bands', GfBands);
+    mountTool('#gf-app-marks', GfMarks);
+    mountTool('#gf-app-res', GfResult);
+    mountTool('#gf-app-fmt', GfFormat);
+    mountTool('#gf-app-link', GfLink);
+    gfDemo();
+  }, (m, e) => gfCalc(e));
   /* calc.gelfoto blijft gfUpdate() in index.html: dat leest de velden en tekent opnieuw. */
 
   /* De app-schil (S263). De startpagina leest de navigatie, de fase, de favorieten en de werkstroom
