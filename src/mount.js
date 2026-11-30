@@ -124,18 +124,14 @@ export function start() {
   if (started) return;
   started = true;
 
-  mountTool('#sf-app', Sigfig);
-  calc.sigfig = () => {};
+  mountLazy('sigfig', '#sf-app', Sigfig);
 
-  const zp = mountTool('#zp-app', Zprime);
-  calc.zprime = () => { if (zp && zp.vm) zp.vm.draw(); };
+  mountLazy('zprime', '#zp-app', Zprime, undefined, vm => vm.draw());
 
-  mountTool('#pk-app', Pipkeus);
-  calc.pipkeus = () => {};
+  mountLazy('pipkeus', '#pk-app', Pipkeus);
 
   mountTool('#dg-app', Digest);
-  mountTool('#pl-app', Plasmid);
-  calc.plasmid = () => {};
+  mountLazy('plasmid', '#pl-app', Plasmid);
   mountTool('#fig-app', Figuur);
   calc.figuur = () => {};
   mountTool('#al-app', Aln);
@@ -146,11 +142,9 @@ export function start() {
   mountTool('#sq-app', Seq);
   calc.seq = () => {};
 
-  mountTool('#pa-app', Phadj);
-  calc.phadj = () => {};
+  mountLazy('phadj', '#pa-app', Phadj);
 
-  mountTool('#md-app', Medium);
-  calc.medium = () => {};
+  mountLazy('medium', '#md-app', Medium);
 
   /* Oplossing & buffer houdt de rijen van #o-tbl bij. web/index.html heeft die component nodig:
      loadRecipe() zet er een recept in, en TBLDEF['o-tbl'] zet er een opgeslagen tabel in terug of
@@ -160,14 +154,11 @@ export function start() {
 
   /* Buffercapaciteit tekent een curve, dus calc.bufcap() laat de component opnieuw tekenen;
      Oplosbaarheid heeft geen tekening en rekent zelf al opnieuw. */
-  const bc = mountTool('#bc-app', Bufcap);
-  calc.bufcap = () => { if (bc && bc.vm) bc.vm.draw(); };
+  mountLazy('bufcap', '#bc-app', Bufcap, undefined, vm => vm.draw());
 
-  mountTool('#ks-app', Ksp);
-  calc.ksp = () => {};
+  mountLazy('ksp', '#ks-app', Ksp);
 
-  mountTool('#d-app', Verdunning);
-  calc.verdunning = () => {};
+  mountLazy('verdunning', '#d-app', Verdunning);
 
   mountTool('#os-app', Osmo);
   calc.osmo = () => {};
@@ -183,8 +174,7 @@ export function start() {
   calc.facs = () => {};
 
   /* Transfectie (Lipofectamine 3000): de velden en de uitkomst zitten in de component. */
-  mountTool('#trf-app', Transfect);
-  calc.transfect = () => {};
+  mountLazy('transfect', '#trf-app', Transfect);
 
   /* Antibiotica-gevoeligheid: beide tabellen (mi-tbl, mz-tbl) en de uitkomsten zitten in de component. */
   mountTool('#mi-app', Mic);
@@ -208,21 +198,18 @@ export function start() {
   if (pc) window.__pcrVm = pc.vm;
   calc.pcr = () => { if (pc && pc.vm) pc.vm.draw(); };
 
-  mountTool('#rq-app', Rnaq);
-  calc.rnaq = () => {};
+  mountLazy('rnaq', '#rq-app', Rnaq);
 
   /* qPCR-smeltcurve tekent −dF/dT met chart(); calc.melt() laat de tekening opnieuw maken
      (taal, thema). */
-  const ml = mountTool('#ml-app', Melt);
-  calc.melt = () => { if (ml && ml.vm) ml.vm.draw(); };
+  mountLazy('melt', '#ml-app', Melt, undefined, vm => vm.draw());
 
   /* SDS-PAGE monsters en Ligatie: pip houdt de pipetteergrens (pipScan) werkend na elke render.
      De monstertabel van SDS is een lk-etable (TBLDEF['ss-tbl'] met set/push/get/blank). */
   mountTool('#ss-app', Sds, {pip: 'sds'});
   calc.sds = () => {};
 
-  mountTool('#l-app', Ligatie, {pip: 'ligatie'});
-  calc.ligatie = () => {};
+  mountLazy('ligatie', '#l-app', Ligatie, {pip: 'ligatie'});
 
   /* Western blot-normalisatie en Primers oplossen: beide tabellen hebben een eigen <table> met
      haken op TBLDEF in web/index.html (via window.__wbVm en window.__olVm). calc.wb() laat de
@@ -236,24 +223,18 @@ export function start() {
   if (olm) window.__olVm = olm.vm;
   calc.oligo = () => {};
   /* Titratiecurve tekent een curve, dus calc.titr() laat de component opnieuw tekenen. */
-  const ti = mountTool('#ti-app', Titr);
-  calc.titr = () => { if (ti && ti.vm) ti.vm.draw(); };
+  mountLazy('titr', '#ti-app', Titr, undefined, vm => vm.draw());
 
-  mountTool('#hh-app', Hh);
-  calc.hh = () => {};
+  mountLazy('hh', '#hh-app', Hh);
 
-  mountTool('#ed-app', Edta);
-  calc.edta = () => {};
+  mountLazy('edta', '#ed-app', Edta);
 
   /* Molmassa: parseFormula() en ATOM blijven in web/index.html; de component roept ze aan. */
-  mountTool('#mm-app', Molm);
-  calc.molm = () => {};
+  mountLazy('molm', '#mm-app', Molm);
 
-  mountTool('#kj-app', Kjel);
-  calc.kjel = () => {};
+  mountLazy('kjel', '#kj-app', Kjel);
 
-  mountTool('#un-app', Units);
-  calc.units = () => {};
+  mountLazy('units', '#un-app', Units);
 
   /* Enzymkinetiek tekent een grafiek, dus calc.enzym() laat de component opnieuw tekenen. mmFit()
      blijft in web/index.html. De tabel #k-tbl is een <lk-etable> en zet zelf TBLDEF['k-tbl']. */
@@ -266,8 +247,7 @@ export function start() {
   calc.curve = () => { if (cu && cu.vm) cu.vm.draw(); };
 
   /* ELISA tekent een curve op een canvas, dus calc.elisa() laat de component opnieuw tekenen. */
-  const el = mountTool('#el-app', Elisa);
-  calc.elisa = () => { if (el && el.vm) el.vm.draw(); };
+  mountLazy('elisa', '#el-app', Elisa, undefined, vm => vm.draw());
 
   /* Interne standaard tekent een kalibratielijn, dus calc.istd() laat de component opnieuw tekenen. */
   const is_ = mountTool('#isd-app', Istd);
@@ -282,8 +262,7 @@ export function start() {
   calc.chrom = () => { if (chr && chr.vm) chr.vm.draw(); };
 
   /* Spectrofotometrie rekent in de component zelf; calc.spec() hoeft niets te doen. */
-  mountTool('#sp-app', Spec);
-  calc.spec = () => {};
+  mountLazy('spec', '#sp-app', Spec);
 
   /* Dosis-respons tekent een fit op een canvas, dus calc.ic50() laat de component opnieuw tekenen. */
   const ic = mountTool('#ic-app', Ic50);
@@ -293,34 +272,27 @@ export function start() {
   mountTool('#k-app', Telkamer);
   calc.telkamer = () => {};
 
-  mountTool('#ps-app', Passage);
-  calc.passage = () => {};
+  mountLazy('passage', '#ps-app', Passage);
 
   mountTool('#ds-app', Desinf);
   calc.desinf = () => {};
 
   /* Sterilisatie tekent een overlevingscurve, dus calc.steril() laat de component opnieuw tekenen. */
-  const st = mountTool('#ste-app', Steril);
-  calc.steril = () => { if (st && st.vm) st.vm.draw(); };
+  mountLazy('steril', '#ste-app', Steril, undefined, vm => vm.draw());
 
   /* Groeicurves vergelijken tekent een grafiek, dus calc.gcomp() laat de component opnieuw tekenen. */
-  const gc = mountTool('#gm-app', Gcomp);
-  calc.gcomp = () => { if (gc && gc.vm) gc.vm.draw(); };
+  mountLazy('gcomp', '#gm-app', Gcomp, undefined, vm => vm.draw());
 
-  mountTool('#vb-app', Viab);
-  calc.viab = () => {};
+  mountLazy('viab', '#vb-app', Viab);
 
-  mountTool('#sd-app', Seed);
-  calc.seed = () => {};
+  mountLazy('seed', '#sd-app', Seed);
 
   mountTool('#mp-app', Mpn);
   calc.mpn = () => {};
 
-  mountTool('#io-app', Inoc);
-  calc.inoc = () => {};
+  mountLazy('inoc', '#io-app', Inoc);
 
-  mountTool('#mc-app', Micro);
-  calc.micro = () => {};
+  mountLazy('micro', '#mc-app', Micro);
 
   /* Teller: de stand zit in de component. calc.teller() deed vroeger een nieuwe render, en die
      haalde de markering van het laatst getelde vak weg; dat doet hij nog steeds. */
@@ -386,16 +358,14 @@ export function start() {
   mountTool('#kn-app', Kin);
   calc.kin = () => {};
 
-  mountTool('#hw-app', Hwe);
-  calc.hwe = () => {};
+  mountLazy('hwe', '#hw-app', Hwe);
 
   /* Forensische matchkans zet zelf TBLDEF['rm-tbl']: die tabel heeft een uitkomstkolom en is
      daarom geen lk-etable */
   mountTool('#rm-app', Rmp);
   calc.rmp = () => {};
 
-  mountTool('#ys-app', Ystr);
-  calc.ystr = () => {};
+  mountLazy('ystr', '#ys-app', Ystr);
   /* Overlevingscurve tekent een curve, dus calc.km() laat de component opnieuw tekenen. */
   const km = mountTool('#km-app', Km);
   calc.km = () => { if (km && km.vm) km.vm.draw(); };

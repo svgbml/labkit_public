@@ -66,11 +66,11 @@ function cmdOpen(){ if(document.querySelector('.lk-modal')) return; const items=
 document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K')){ e.preventDefault(); cmdOpen(); } });
 
 /* --- momentopname van een tool (voor delen en ongedaan maken) --- */
-function toolSnap(id){ const sec=$('#t-'+id); if(!sec) return null; const v={}, tb={};
+function toolSnap(id){ const sec=$('#t-'+id); if(!sec||lkLazy(id)) return null;   /* een tool die nog niet is opgezet (S125) heeft geen velden; niet opzetten om te kijken */ const v={}, tb={};
   sec.querySelectorAll('input,select,textarea').forEach(el=>{ if(!persistable(el)) return; v[el.id]=el.type==='checkbox'?el.checked:el.value; });
   sec.querySelectorAll('table[id]').forEach(t=>{ if(TBLDEF[t.id]) tb[t.id]=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
   return {t:id,v,tb}; }
-function toolApply(s){ const sec=$('#t-'+s.t); if(!sec) return; Object.entries(s.tb||{}).forEach(([id,rows])=>{ const def=TBLDEF[id], t=$('#'+id); if(!def||!t||!Array.isArray(rows)) return; const vals=rows.slice(0,2000).map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else t.querySelector('tbody').innerHTML=vals.map(def.row).join(''); });
+function toolApply(s){ const sec=$('#t-'+s.t); if(!sec) return; lkEnsureTool(s.t);   /* eerst de velden maken (S125) */ Object.entries(s.tb||{}).forEach(([id,rows])=>{ const def=TBLDEF[id], t=$('#'+id); if(!def||!t||!Array.isArray(rows)) return; const vals=rows.slice(0,2000).map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else t.querySelector('tbody').innerHTML=vals.map(def.row).join(''); });
   Object.entries(s.v||{}).forEach(([id,val])=>{ const el=document.getElementById(id); if(!el||!sec.contains(el)||!persistable(el)) return; if(el.type==='checkbox') el.checked=!!val; else el.value=String(val); /* v-model van een Vue-veld luistert naar input, een keuzelijst naar change */ el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); });
   if(calc[s.t]) try{ calc[s.t](); }catch(e){} }
 
@@ -161,7 +161,7 @@ navFavs();
 /* ================= FASE 2.2: DOORSTUREN NAAR EEN VERVOLGTOOL ================= */
 const bigNum=el=>{ if(!el) return NaN; const c=el.cloneNode(true); c.querySelectorAll('small,.chip').forEach(x=>x.remove()); const t=c.innerHTML.replace(/<sup>(.*?)<\/sup>/g,'e$1').replace(/<[^>]+>/g,'').replace(/−/g,'-').replace(/\s*×\s*10e/,'e').replace(/&[a-z]+;/g,''); const m=t.match(/-?[\d.]+(?:,\d+)?(?:e-?\d+)?/); if(!m) return NaN; return Number(m[0].replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); };
 const setV=(id,v)=>{ const el=$('#'+id); if(!el) return; el.value=typeof v==='number'?String(Number(v.toPrecision(5))).replace('.',','):v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
-const addRow=(tbl,row,tool)=>{ const tb=$('#'+tbl+' tbody'), def=TBLDEF[tbl]; if(!tb||!def) return;
+const addRow=(tbl,row,tool)=>{ if(tool) lkEnsureTool(tool); const tb=$('#'+tbl+' tbody'), def=TBLDEF[tbl]; if(!tb||!def) return;
   /* een tabel die Vue rendert geeft een push() mee: innerHTML erbij zetten zou Vue bij de
      volgende render terugdraaien */
   if(def.push){ def.push(row); if(calc[tool]) calc[tool](); return; }
