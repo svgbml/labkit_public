@@ -177,7 +177,7 @@ in order, and the *any time* batches can be slotted in when that is more useful.
 | **Wave 6: performance and quality** | | | | | |
 | Q1a ✅ | Sonnet | S134–S137 (S136 by Haiku) | K3 (then *any time*; cheap safety nets) | anything | — |
 | Q1b ✅ | Sonnet | S138, S139, S141 | K3 (then *any time*) | anything | — |
-| Q2 🔨 (S140 af; S142 wacht op een signeersleutel en release-instellingen van de eigenaar) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
+| Q2 🔨 (S140 ✅; S142 waits for a signing key and release settings from the owner, see [QUESTIONS.md](QUESTIONS.md)) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
 | F1a | Opus 5.5 | **Re-plan phase 10 first** (lazy init and DOM templates may be largely solved by mounting a component only when its tool opens, which phase 16 makes possible), then S125–S127 | K3 | — | diagnosing-bugs (measure first), improve-architecture, to-tickets |
 | F1b | Opus 5 | S122–S124, S128 | F1a | — | diagnosing-bugs |
 | F1c | Opus 5.5 | S129–S133 (S130, S131 are Opus 5) | F1b | — | diagnosing-bugs; tdd for S132 |
@@ -436,7 +436,7 @@ Designed in the W1 interview (2026-11-26): [W1.md](W1.md), [GLOSSARY.md](../GLOS
 | S139 ✅ | 279 | Visual regression screenshots for key tools and the gel editor (`tests/visual_check.py`; `win32/` baselines are made on the first local Windows run) | Sonnet |
 | S140 | 280, 281, 282, 283 | Screen-reader results, keyboard gel editor/plate designer, theme contrast check, reduced motion | ✅ (1) Een onzichtbare live-regio (`#lk-live`, `lkSay()` in `99z_ux.js`) leest de hoofduitkomst van de open tool voor als die een seconde stilstaat; elke grafiek van `chart()` en `barChart()` krijgt `role="img"` en een `aria-label` met assen, aantal punten en bereik, of de waarde per staaf (`chAria()` in `src/lib/chart.js`). (2) Plaatontwerper: roving tabindex over de putjes, pijltjes/Home/End verplaatsen, Enter of spatie kleurt (of kiest in de tekstmodus); gel-editor: de foto is focusbaar, N kiest laan/ladderband/meetpunt, pijltjes verschuiven (Shift = 10 px), de statusregel (`aria-live`) zegt wat er gekozen is. (3) `tests/contrast_check.py` (in `check.py` en CI) rekent WCAG-AA voor tekst, grijze tekst, accent en meldingen in alle zes thema's; de donkere kamer kreeg daarvoor een lichtere `--muted` en `--sta`. (4) `prefers-reduced-motion`: geen animaties, overgangen of vloeiend scrollen (`lkScroll()`). Niet gedaan: een geselecteerd onderdeel van de gel krijgt nog geen eigen markering op de foto, alleen de statusregel | — |
 | S141 ✅ | 288, 294 | Consistent source citation per result; local "most used tools" overview (`tests/src_check.py`; copied tables and chart data carry a *Bron:* line; *Meest gebruikt* tile on the start page) | Sonnet |
-| S142 | 292 | Desktop auto-update via the Tauri updater | Opus 5 |
+| S142 | 292 | Desktop auto-update via the Tauri updater | 🔨 **Waits for the owner.** Needs a signing key pair, two repository secrets, the public key, an update source and a yes to changing `release.yml`; the list and the remaining work are in [QUESTIONS.md](QUESTIONS.md#s142-batch-q2-desktop-auto-update-needs-a-signing-key-and-release-settings). Nothing built yet; no key was generated on purpose | Opus 5 |
 | S143–S146 | 276, 277 | ✖ Split source from build and move all in-place tools into modules: **moved forward and replaced by phase 16 (S264–S272)**, because after the Vue migration it blocks every feature step instead of waiting until the end | — |
 
 ## Phase 12: Sanger and SNP analysis (23 steps)
