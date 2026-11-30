@@ -32,3 +32,14 @@ start-up in the desktop build only (with an *Update installeren* prompt), and th
 workflow change.
 
 ## Decisions
+
+### F1a: how to re-plan phase 10 (before S125)
+- **Question:** the roadmap asked for an init registry and for templating hidden tools. Build
+  those as planned, or reuse what phase 16 and S163 already made?
+- **Chosen:** reuse. `mountLazy()` from S163 becomes the registry; "templates" shrink to the gel
+  editor and whatever the measurement still shows as large (S127). S122–S124 keep their ideas
+  but now come after the lazy steps, because they measure the start-up that is left. The new
+  rows are in the *Phase 10* section of the roadmap.
+- **Why:** the batch row itself says lazy mounting may solve most of it; a second registry next to
+  `mountLazy()` would be two ways to do one thing. It also tackles the memory peak in *Known bugs*.
+- **Undo:** `git revert` the commit `docs: F1a fase 10 opnieuw gepland`; the old rows come back.
