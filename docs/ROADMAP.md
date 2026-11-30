@@ -410,19 +410,42 @@ Designed in the W1 interview (2026-11-26): [W1.md](W1.md), [GLOSSARY.md](../GLOS
 | S273 | 5 | Projects as files in the Windows app ✅ Eén opslaglaag (`src/engines/store.js`): IndexedDB in de browser, in het programma bestanden in *Documenten\LabKit\Projecten*, één map per project (`project.json`, `runs/<run>.json`, `gels/<gel>.json`) via de Rust-opdrachten `store_dir/read/write/delete/list` en `gel_index` in `src-tauri/src/main.rs` (alleen paden binnen die map; schrijven via een tijdelijk bestand). De gelbibliotheek leest in het programma een index zonder de gel zelf en haalt een gel pas op bij openen, figuur of export. De eerste start van het programma neemt projecten, runs en gels uit IndexedDB mee. Het paneel noemt de map. `tests/filestore_check.py` (met een nep-Tauri met dezelfde opdrachten); de Rust-kant compileert in `.github/workflows/tauri-check.yml` (cargo check en clippy). **Niet getest:** het gebouwde programma zelf op Windows | — |
 
 ## Phase 10: performance (12 steps)
+
+**Re-planned in batch F1a (2026-11-30).** The old plan was written before phase 16. Two things
+changed since then:
+- **Every tool is a Vue component on its own host**, and `mountLazy()` (S163, built for the
+  chromatogram) can already wait with mounting one until it opens. So "lazy init" no longer needs
+  an init registry of its own: it is `mountLazy()` for almost every tool, plus the few places that
+  read or write a tool that is not open (share link, undo, history, report, *Stuur door naar*,
+  saved tables, data flow in a run).
+- **"Template hidden tools" mostly solves itself.** A tool that is not mounted has only its
+  heading, an empty host and its source line in the DOM. Moving that into `<template>` saves
+  little; S127 measures what is left and only templates what is still large (the gel editor's
+  static panels).
+
+What was already there: the Vite build is minified (lib mode, `iife`), the input store and the
+table store already save in batches (`tblSnap` every 1.5 s), and since S273 projects, runs and
+gels live in IndexedDB. Start-up is measured by `tests/perf_budget.py` (`[start]` line, also
+`python tests/perf_budget.py --start`): time for `start()` and the whole start sequence between
+the `lk-init0`/`lk-mount`/`lk-init1` marks in `src/legacy/init.js`, DOM nodes, mounted Vue apps
+and the heap after load. **No step here is ticked without a before and after number from it.**
+
+Blocking edges: S126 and S127 need S125; S128 needs S126; S122–S124 need S127 (they measure the
+start-up that is left); S130 needs S129; S131 and S132 need S125; S133 only if S129's numbers say so.
+
 | Step | Ideas | What | Model |
 |---|---|---|---|
-| S122 | 246, 247, 251 | Idle preload of the English dictionary; check compression; SVG/WebP assets and lazy demo gel | Opus 5 |
-| S123 | 250, 252, 253 | Minified build output; idle precache of heavy parts; desktop splash | Opus 5 |
-| S124 | 249 | Critical CSS for the start page first | Opus 5 |
-| S125 | 243 | Lazy-initialise tools, part 1: init registry + 30 tools | Opus 5.5 |
-| S126 | 243 | Lazy init part 2: remaining tools; startup test updated | Sonnet |
-| S127 | 244 | Template hidden tools (DOM 10.7k → ~1.5k nodes), part 1 | Opus 5.5 |
-| S128 | 244 | Templates part 2 + fix tools that read hidden DOM (report, search) | Opus 5 |
-| S129 | 254, 255, 265 | Gel processing in a Web Worker; downscaled preview; free memory on leave | Opus 5.5 |
+| S122 | 246, 247, 251 | Idle work after first paint: preload the English dictionary in idle time when the language is English but the page started in Dutch (the language switch reloads, so this is only for the switch); check that GitHub Pages serves `index.html` compressed; icons and the demo gel as SVG or WebP where smaller (the demo gel itself moves to S127) | Opus 5 |
+| S123 | 250, 252, 253 | Idle precache of the rest in `web/sw.js` after the first visit, and a splash in the desktop app while the page loads. The minified build output is already there (Vite minifies the `iife` bundle) | Opus 5 |
+| S124 | 249 | First paint of the start page: measure first contentful paint in `perf_budget.py`, put the start page's work first in the start sequence and move the rest (the timers engine, the update check, `buildReeks`, `sLoad('bradford')`) behind `requestIdleCallback`. Split out critical CSS only if the measurement shows the 34 KB inline CSS is what holds up the paint | Opus 5 |
+| S125 | 243 | Lazy mounting, part 1: `mountLazy(tool, host, Component, opts, onCalc)` in `src/lib/bridge.js` as the registry (`lkEnsureTool`, `lkLazy`); the readers that must wake a tool or leave it alone (`toolApply`, `toolSnap`, `addRow`, `tblSnap`, the table restore in `lk-etable`, the start-up `calc` loop); 30 tools without outside handles moved onto it; start-up measured before and after | Opus 5.5 |
+| S126 | 243 | Lazy mounting, part 2: the tools other code talks to through a handle (`window.__pcrVm`, `__oplosVm`, `__olVm`, `__wbVm`, `__pcrcVm`, `__qpVm`, `__qpcrVm`, `__reeksVm`, `__curveVm`, `__telkamerVm`, `__figVm`, `__alnVm`): every outside reader calls `lkEnsureTool()` first; the data flow of a run (`src/engines/flow.js`) wakes the tools of the active run. `perf_budget.py` fails when a tool other than the app shell is mounted at load | Sonnet |
+| S127 | 244, 254 | The gel editor on first open: its 15 components, the demo gel (`gfDemo()`, the memory peak in *Known bugs*) and `bufImg()` wait until *Gelfoto-editor* or *Oplossing* opens. Then count the DOM nodes that are left at load and move the static markup of hidden tools into `<template>` only where a tool still has more than ~200 nodes | Opus 5.5 |
+| S128 | 244 | Readers of tools that are not open: the report (`rpSection()` should take only tools with input instead of mounting all of them), search, the history snapshot at start-up (`HTBL`), project export and `tests/i18n_collect.py` / `layout_audit.py`, which walk every tool | Opus 5 |
+| S129 | 254, 255, 265 | Gel processing in a Web Worker with `src/lib/inworker.js` (S163); downscaled preview; free the large canvases when you leave the editor | Opus 5.5 |
 | S130 | 256, 263, 264 | Layered gel canvas; layout-thrash audit; passive listeners | Opus 5 |
-| S131 | 257, 258, 260, 262 | Fits in a worker; redraw only visible charts; rAF batching; canvas text cache | Opus 5 |
-| S132 | 259, 261, 266, 267 | Diff undo; virtual tables; throttled saves; IndexedDB storage | Opus 5.5 |
+| S131 | 257, 258, 260, 262 | Fits in a worker (`inworker.js`); redraw only visible charts; rAF batching; canvas text cache | Opus 5 |
+| S132 | 259, 261, 266, 267 | Diff undo; virtual tables; throttled saves where something still saves on every keystroke; the remaining `localStorage` data that is large into IndexedDB (projects already are, S118/S273) | Opus 5.5 |
 | S133 | 268 | WebAssembly for the heaviest image steps (only if S129 isn't enough) | Opus 5.5 |
 
 ## Phase 11: quality, tests and dev (9 steps)
