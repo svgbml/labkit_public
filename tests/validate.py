@@ -16,7 +16,7 @@ URL = (ROOT / 'web' / 'index.html').as_uri()
 
 HELPERS = r"""
 window.__set=(id,v)=>{ const el=document.getElementById(id); if(el.type==='checkbox'){ el.checked=!!v; } else el.value=String(v); el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
-window.__go=t=>{ location.hash=t; };
+window.__go=t=>{ location.hash=t; try{ lkEnsureTool(t); }catch(e){} };   /* hashchange komt pas later; een lui wachtende tool (S125/S126) moet er nu al zijn */
 /* Leest het eerste getal uit getoonde tekst zoals Labkit het weergeeft: 24.409 (duizendtal), 8,006 g, 2,5 × 10^8 */
 window.__n=t=>{ t=String(t).replace(/\u00a0/g,' ').replace(/\s+/g,' '); const m=t.match(/(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)(?:\s*×\s*10\^(-?\d+))?/); if(!m) return NaN; let n=Number(m[1].replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); if(m[2]) n*=10**Number(m[2]); return n; };
 window.__el=el=>{ if(!el) return ''; const c=el.cloneNode(true); c.querySelectorAll('small,span[style*=muted]').forEach(s=>s.remove()); c.querySelectorAll('sup').forEach(s=>s.replaceWith('^'+s.textContent.replace('−','-'))); return c.textContent; };
@@ -667,7 +667,7 @@ def _(pg):
 
 @case('Standaardcurve', 'SVG-export van een grafiek', 'Zelftest: de SVG van een standaardcurve (chart), een staafgrafiek (pShow), het PCR-programma (drawProfile) en de gelcurve is geldige XML (geen parsererror) met tekst of paden, en elke grafiek-canvas die niet al een tekenbalk of eigen export heeft, heeft de SVG-knop')
 def _(pg):
-    keep = pg.evaluate("[document.getElementById('st-groups').value, document.getElementById('st-test').value]")
+    keep = pg.evaluate("(lkEnsureTool('stat'),[document.getElementById('st-groups').value, document.getElementById('st-test').value])")
     pg.evaluate("__go('stat');__set('st-groups','A: 10 12 14\\nB: 20 22 24 26');__set('st-test','anova')"); pg.wait_for_timeout(300)
     pg.evaluate("__go('curve');__set('s-preset','bradford')"); pg.wait_for_timeout(300)
     pg.evaluate("__go('pcrcyclus')"); pg.wait_for_timeout(300)
@@ -678,6 +678,8 @@ def _(pg):
     for cid in ('s-cv', 'stb-cv', 'y-cv', 'b-cv'):
         r = pg.evaluate(js, cid)
         out += [(f'{cid}: geldige XML', int(r[0] == 0), 1, 0), (f'{cid}: bevat tekst of paden', int(r[1] > 0), 1, 0)]
+    pg.evaluate("TOOLS.forEach(t=>lkEnsureTool(t))")   # S126: alle tools opzetten, de telling gaat over alle canvassen
+    pg.wait_for_timeout(600)   # de knoppenbalken komen via lkMainWatch (60 ms vertraagd)
     miss = pg.evaluate("""[...document.querySelectorAll('main canvas')].filter(c=>{ const bar=c.nextElementSibling, nx=bar&&bar.nextElementSibling;
       return !SVGSKIP.includes(c.id) && !(nx&&nx.classList.contains('pic-bar')) && !(bar&&bar.querySelector('[data-xl-svg]')); }).map(c=>c.id)""")
     n = pg.evaluate("document.querySelectorAll('main .xlbar [data-xl-svg]').length")

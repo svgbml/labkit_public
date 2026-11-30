@@ -80,6 +80,7 @@ export default {
       return this.tHtml('relatief = (doel / laadcontrole) / gemiddelde van de controle (' + fmt(this.m.cr, 4) + ')');
     }
   },
+  created() { window.__wbVm = this; },
   mounted() { this.draw(); },
   updated() { this.draw(); },
   methods: {

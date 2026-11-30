@@ -130,6 +130,7 @@ export default {
     from() {
       const a = this.S.find(r => /anneal/i.test(r.n));
       /* window.__pcrcVm is PCR-cyclus; window.__pcrVm is PCR-mastermix, niet verwarren */
+      window.lkEnsureTool('pcrcyclus');
       const ta = window.__pcrcVm ? window.__pcrcVm.taAuto : NaN;
       if (a && isFinite(ta)) a.t = String(Math.round(ta * 10) / 10).replace('.', ',');
     },

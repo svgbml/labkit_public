@@ -115,7 +115,7 @@ export default {
   data() {
     return {f: '10', n: '7', v: '1000', pv: lkNumIn('0,1'), range: '30-300', counts: {}};
   },
-  created() { this.load(typeof reeksCounts === 'object' && reeksCounts ? reeksCounts : {}); },
+  created() { window.__reeksVm = this; this.load(typeof reeksCounts === 'object' && reeksCounts ? reeksCounts : {}); },
   methods: {
     sci(x, s) { return L(sci(x, s)); },
     /* zet de tellingen van buiten (bewaarde sessie, test) in de component */

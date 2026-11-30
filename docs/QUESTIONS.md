@@ -43,3 +43,13 @@ workflow change.
 - **Why:** the batch row itself says lazy mounting may solve most of it; a second registry next to
   `mountLazy()` would be two ways to do one thing. It also tackles the memory peak in *Known bugs*.
 - **Undo:** `git revert` the commit `docs: F1a fase 10 opnieuw gepland`; the old rows come back.
+
+### S126: how a run finds the tool of a field that is not on the page
+- **Question:** `toolOf()` in `src/engines/projects.js` finds the tool a saved field belongs to
+  through the page. A tool that waits to be mounted has no fields there. Keep a static map from
+  field id to tool, or wake the tools?
+- **Chosen:** wake all waiting tools once, the first time `toolOf()` misses an id.
+- **Why:** it only runs when a run starts, stops or switches, and each of those reloads the page,
+  so start-up stays lazy. A static map would have to be kept in step with every tool's ids by hand.
+- **Undo:** in `toolOf()`, drop the `allWoken` branch; then build an id → tool map (for example at
+  build time from `src/shell/sections/` and the components) if run operations need to stay lazy.

@@ -650,7 +650,7 @@ async function gfMultiFig(entries,ladFirst){ entries=(entries||[]).slice(0,6); i
   finally{ if(keep){ await gfProjApply(keep); gf.libId=libId; }
     Object.keys(fmt0).forEach(id=>setF(id,fmt0[id])); await new Promise(r=>setTimeout(r,0)); gfUpdate();
     gfHist.src=gf.src; gfHist.list=H.list; gfHist.i=H.i; gfHist.busy=false; gfHistUi(); }
-  const vm=window.__figVm; if(vm){ await vm.load(); vm.lay=GF_FIGLAY[ids.length]; vm.slots=ids.slice(); if(!vm.o.let) vm.o.let='A'; vm.save(); }
+  lkEnsureTool('figuur'); const vm=window.__figVm; if(vm){ await vm.load(); vm.lay=GF_FIGLAY[ids.length]; vm.slots=ids.slice(); if(!vm.o.let) vm.o.let='A'; vm.save(); }
   gfStatus(`${ids.length} gels als panelen in de Figuurmaker gezet.`); return ids.length; }
 
 /* ================= GELFOTO: AANTEKENINGEN EN KLEUREN (S78) =================
