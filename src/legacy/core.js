@@ -69,7 +69,7 @@ calc.oplossing=function(){ try{ bufImg(); }catch(e){} };
    blijven hier staan, want tblSnap()/tblRestore() bewaren ze en tests/validate.py zet ze;
    buildReeks() laadt ze daarna in de component. */
 let reeksCounts={4:['TNTC','TNTC'],5:['243','251'],6:['27','31']};
-function buildReeks(){ const vm=window.__reeksVm; if(vm) vm.load(reeksCounts); }
+function buildReeks(){ const vm=window.__reeksVm; if(vm) vm.load(reeksCounts); }   /* S126: alleen als Reeks al is opgezet; hij laadt reeksCounts zelf bij het opzetten */
 calc.reeks=function(){};
 
 /* ================= TELKAMER ================= */

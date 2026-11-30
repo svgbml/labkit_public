@@ -83,6 +83,10 @@ def aln():
 INIT_MS = float(os.environ.get('LABKIT_INIT_MS', '1500'))
 DOM_MAX = int(os.environ.get('LABKIT_DOM', '30000'))
 
+# tools die bewust direct opgezet worden: de app-schil, de gelfoto-editor, Oplossing (bufImg bij het
+# opstarten), Plaatindeling en Curve (tblSnap leest ze elke 1,5 s), de timers en het rapport
+EAGER = {'start', 'inst', 'gelfoto', 'oplossing', 'plaat', 'curve', 'timers', 'report'}
+
 def startup():
     """Opstarten zonder iets te openen (beste van drie): start() (de componenten opzetten), de hele
     opstartvolgorde (lk-init0 tot lk-init1 in src/legacy/init.js), DOM-knopen, opgezette Vue-apps, heap."""
@@ -97,7 +101,8 @@ def startup():
             r = pg.evaluate("""()=>{ const m=n=>performance.getEntriesByName(n)[0].startTime;
               return {mount:m('lk-mount')-m('lk-init0'), init:m('lk-init1')-m('lk-init0'),
                       nodes:document.getElementsByTagName('*').length,
-                      apps:document.querySelectorAll('[data-v-app]').length}; }""")
+                      apps:document.querySelectorAll('[data-v-app]').length,
+                      eager:TOOLS.filter(t=>!lkLazy(t))}; }""")
             if best is None or r['init'] < best['init']: best = r
         cdp.send('HeapProfiler.collectGarbage')
         best['heap'] = cdp.send('Runtime.getHeapUsage')['usedSize'] / 2**20
@@ -105,6 +110,9 @@ def startup():
     issues = []
     if best['init'] > INIT_MS: issues.append(f"opstartvolgorde {best['init']:.0f} ms > {INIT_MS:.0f} ms")
     if best['nodes'] > DOM_MAX: issues.append(f"{best['nodes']} DOM-knopen na het laden > {DOM_MAX}")
+    stray = [t for t in best['eager'] if t not in EAGER]
+    if stray: issues.append('tools die bij het opstarten al zijn opgezet (horen lui te wachten): ' + ', '.join(stray))
+    print('[start] niet-lui bij het opstarten:', ', '.join(best['eager']))
     issues += ['scriptfout: ' + e for e in errs]
     print(f"[start] componenten opzetten {best['mount']:.0f} ms, hele opstartvolgorde {best['init']:.0f} ms, "
           f"{best['nodes']} DOM-knopen, {best['apps']} Vue-apps opgezet, heap {best['heap']:.1f} MB" + ('' if issues else ', in orde'))

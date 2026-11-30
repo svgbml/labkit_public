@@ -219,17 +219,17 @@ const TBLKEY='labkit:v1:tables';
 const TBLDEF={
   /* de rijen worden door de Vue-component (src/tools/Pcr.vue) bijgehouden; geen lk-etable, want
      de tabel heeft berekende kolommen. get/blank/inputCols zijn er voor de plak-handler. */
-  'q-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__pcrVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__pcrVm; if(m) m.pushRow(r); },
+  'q-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('pcr'); const m=window.__pcrVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('pcr'); const m=window.__pcrVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__pcrVm; return m?m.getRows():[]; }, blank:()=>['','','','µL'], inputCols:[0,1,2]},
   /* de rijen worden door de Vue-component bijgehouden; set() en push() gaan daarheen */
   'o-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__oplosVm; if(m) m.setRows(v); },
     push:r=>{ const m=window.__oplosVm; if(m) m.pushRow(r); }},
-  'wb-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__wbVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__wbVm; if(m) m.pushRow(r); },
+  'wb-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__wbVm; return m?m.getRows():[]; }, blank:()=>['','','','0'], inputCols:[0,1,2]},
-  'ol-tbl':{row:r=>'',num:[1],set:v=>{ const m=window.__olVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__olVm; if(m) m.pushRow(r); },
+  'ol-tbl':{row:r=>'',num:[1],set:v=>{ lkEnsureTool('oligo'); const m=window.__olVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('oligo'); const m=window.__olVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__olVm; return m?m.getRows():[]; }, blank:()=>['',''], inputCols:[0,1]}
 };
 function tblSnap(){ let old={}; try{ old=JSON.parse(localStorage.getItem(TBLKEY)||'{}')||{}; }catch(e){}
