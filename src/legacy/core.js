@@ -62,7 +62,7 @@ function hydSel(name){ const f=hydFind(name); return `<select data-k="h" data-g=
    overblijft is het stappenschema op het canvas: calc.oplossing() tekent dat, en de component
    roept het na elke render aan. loadRecipe() blijft bestaan omdat de werkstromen en het
    opdrachtpalet een recept kunnen laden. */
-function loadRecipe(k){ recipeKey=k; const vm=window.__oplosVm; if(vm){ vm.preset=k; } }
+function loadRecipe(k){ recipeKey=k; lkEnsureTool('oplossing'); const vm=window.__oplosVm; if(vm){ vm.preset=k; } }
 calc.oplossing=function(){ try{ bufImg(); }catch(e){} };
 /* ================= REEKS / KVE =================
    De velden, de tabel en de uitkomst staan in src/tools/Reeks.vue. De tellingen per buis
