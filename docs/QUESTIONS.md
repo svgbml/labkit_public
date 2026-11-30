@@ -1,0 +1,34 @@
+# Open questions and decisions
+
+Questions that came up during unattended batch runs. **Needs you** lists what only the owner can
+do. **Decisions** lists what a session chose on its own so it could keep going: the question,
+the choice, why, the step, and how to undo it.
+
+## Needs you
+
+### S142 (batch Q2): desktop auto-update needs a signing key and release settings
+
+The Tauri updater only installs an update whose signature matches a public key built into the
+app. None of that exists yet, and a session should not create it, because whoever holds the
+private key can push code to every installed copy.
+
+What is needed from you:
+1. **A key pair.** Run `npx tauri signer generate -w ~/.tauri/labkit.key` on your own machine and
+   keep the private key and its password somewhere safe (a password manager). Losing it means
+   installed copies can never update again without a manual reinstall.
+2. **Two repository secrets** (GitHub → Settings → Secrets and variables → Actions):
+   `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. **The public key** (the `.pub` file's content) committed into `src-tauri/tauri.conf.json`
+   under `plugins.updater.pubkey`. It is public, so a session can paste it in once you give it.
+4. **A choice of update source.** The plain option is GitHub Releases with a `latest.json`
+   (endpoint `https://github.com/svgbml/labkit_public/releases/latest/download/latest.json`);
+   `release.yml` would then upload the signed `.exe` plus its `.sig` and that `latest.json`.
+5. **A yes to changing `release.yml`.** `CLAUDE.md` says sessions never change release
+   settings, so the workflow change needs your go-ahead.
+
+Once 1–5 are there, S142 is about one session's work: add `tauri-plugin-updater` (Cargo and
+npm), the `updater` capability, `createUpdaterArtifacts` in the bundle settings, a check on
+start-up in the desktop build only (with an *Update installeren* prompt), and the release
+workflow change.
+
+## Decisions
