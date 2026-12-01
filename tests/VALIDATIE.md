@@ -1,6 +1,6 @@
 # Validatie Labkit BML
 
-Automatisch gegenereerd op 2026-11-30 door `tests/validate.py`.
+Automatisch gegenereerd op 2026-12-01 door `tests/validate.py`.
 Elke rij voert gepubliceerde of onafhankelijk berekende data in via de interface van Labkit en vergelijkt de getoonde uitkomst met de referentie.
 
 **Resultaat: 812 van 812 controles binnen tolerantie.**
