@@ -103,7 +103,8 @@ export function lazyRun(tool, fn, onCalc) {
   LAZY[tool] = () => {
     delete LAZY[tool];
     MOUNTED[tool] = fn() || {};
-    /* de bewaarde rijen van de tabellen die nu op de pagina staan (src/legacy/app.js) */
+    /* eerst de standaardtabellen voor de geschiedenis (S128), dan de bewaarde rijen (src/legacy/app.js) */
+    if (typeof histBase === 'function') histBase(tool);
     if (window.lkBooted && typeof tblRestoreLate === 'function') tblRestoreLate();
     return MOUNTED[tool];
   };
