@@ -7,10 +7,10 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 **Model** (last column) is the cheapest model that can do the step well, so the shared usage limit lasts longer. Done steps show "—".
 - **Haiku**: purely mechanical work, such as generated files, a fixed format to copy or a small toggle (no open steps).
 - **Sonnet**: the default. The design is settled and the step extends something that already exists, such as most rework steps (no open steps).
-- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (2 open steps: S130, S142).
+- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (1 open step: S130).
 - **Opus 5.5**: only the architecture steps that everything else builds on, such as new shells and layouts, image analysis, undo, sync, lazy loading, and the alignment engine (2 open steps: S129, S133).
 
-**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **267 done, 4 open, 4 dropped** (S143–S146, replaced by phase 16). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
+**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **268 done, 3 open, 4 dropped** (S143–S146, replaced by phase 16). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
 
 ## Where it stands (checked 2026-12-01)
 
@@ -27,7 +27,7 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 | Phase 8 rework existing tools | S97–S116 | ✅ done (batch R3 finished 2026-11-26) |
 | Phase 9 structure and workflows | S117–S121, S273 | ✅ done (batches W1a, W1b and W2, 2026-11-26) |
 | Phase 10 performance | S122–S133 | **part done:** re-planned in F1a; S122–S128, S131, S132 ✅ (batches F1a, F1b, F1c, 2026-12-01). S129 🔨 (the gel worker is left), S130 and S133 wait for it |
-| Phase 11 quality, tests and dev | S134–S142 | **part done:** S142 🔨 waits for a signing key and release settings from the owner ([QUESTIONS.md](QUESTIONS.md)) |
+| Phase 11 quality, tests and dev | S134–S142 | ✅ done (S142 desktop auto-update on 2026-12-01) |
 | Phase 12 Sanger and SNP analysis | S147–S169 | ✅ done (batches SA1a–SA4; S166 checked against the webtool 2026-12-01) |
 | Phase 13 alignment and Clustal Omega | S170–S190 | ✅ done (batches AL1–AL4; S190 and S185 on 2026-12-01) |
 | Phase 14 sequence toolbox and NCBI | S191–S201 | ✅ done (batches SQ1, SQ2 and SA4) |
@@ -177,7 +177,7 @@ in order, and the *any time* batches can be slotted in when that is more useful.
 | **Wave 6: performance and quality** | | | | | |
 | Q1a ✅ | Sonnet | S134–S137 (S136 by Haiku) | K3 (then *any time*; cheap safety nets) | anything | — |
 | Q1b ✅ | Sonnet | S138, S139, S141 | K3 (then *any time*) | anything | — |
-| Q2 🔨 (S140 ✅; S142 waits for a signing key and release settings from the owner, see [QUESTIONS.md](QUESTIONS.md)) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
+| Q2 ✅ (S142 on 2026-12-01 with the owner's signing key) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
 | F1a ✅ (2026-12-01: phase 10 re-planned, S125–S127) | Opus 5.5 | **Re-plan phase 10 first** (lazy init and DOM templates may be largely solved by mounting a component only when its tool opens, which phase 16 makes possible), then S125–S127 | K3 | — | diagnosing-bugs (measure first), improve-architecture, to-tickets |
 | F1b ✅ (2026-12-01; S122–S124 needed no code after F1a, S128 one history fix) | Opus 5 | S122–S124, S128 | F1a | — | diagnosing-bugs |
 | F1c 🔨 (2026-12-01: S131, S132 ✅; S129 partly, the worker is left; S130 and S133 wait for it) | Opus 5.5 | S129–S133 (S130, S131 are Opus 5) | F1b | — | diagnosing-bugs; tdd for S132 |
@@ -459,7 +459,7 @@ start-up that is left); S130 needs S129; S131 and S132 need S125; S133 only if S
 | S139 ✅ | 279 | Visual regression screenshots for key tools and the gel editor (`tests/visual_check.py`; `win32/` baselines are made on the first local Windows run) | Sonnet |
 | S140 | 280, 281, 282, 283 | Screen-reader results, keyboard gel editor/plate designer, theme contrast check, reduced motion | ✅ (1) Een onzichtbare live-regio (`#lk-live`, `lkSay()` in `99z_ux.js`) leest de hoofduitkomst van de open tool voor als die een seconde stilstaat; elke grafiek van `chart()` en `barChart()` krijgt `role="img"` en een `aria-label` met assen, aantal punten en bereik, of de waarde per staaf (`chAria()` in `src/lib/chart.js`). (2) Plaatontwerper: roving tabindex over de putjes, pijltjes/Home/End verplaatsen, Enter of spatie kleurt (of kiest in de tekstmodus); gel-editor: de foto is focusbaar, N kiest laan/ladderband/meetpunt, pijltjes verschuiven (Shift = 10 px), de statusregel (`aria-live`) zegt wat er gekozen is. (3) `tests/contrast_check.py` (in `check.py` en CI) rekent WCAG-AA voor tekst, grijze tekst, accent en meldingen in alle zes thema's; de donkere kamer kreeg daarvoor een lichtere `--muted` en `--sta`. (4) `prefers-reduced-motion`: geen animaties, overgangen of vloeiend scrollen (`lkScroll()`). Niet gedaan: een geselecteerd onderdeel van de gel krijgt nog geen eigen markering op de foto, alleen de statusregel | — |
 | S141 ✅ | 288, 294 | Consistent source citation per result; local "most used tools" overview (`tests/src_check.py`; copied tables and chart data carry a *Bron:* line; *Meest gebruikt* tile on the start page) | Sonnet |
-| S142 | 292 | Desktop auto-update via the Tauri updater | 🔨 **Waits for the owner.** Needs a signing key pair, two repository secrets, the public key, an update source and a yes to changing `release.yml`; the list and the remaining work are in [QUESTIONS.md](QUESTIONS.md#s142-batch-q2-desktop-auto-update-needs-a-signing-key-and-release-settings). Nothing built yet; no key was generated on purpose | Opus 5 |
+| S142 | 292 | Desktop auto-update via the Tauri updater | ✅ (2026-12-01, with the owner's key and go-ahead) `tauri-plugin-updater` (Cargo, `updater:default` in `src-tauri/capabilities/default.json`, `.plugin(...)` in `main.rs`); `tauri.conf.json` has the owner's public key, the endpoint `https://github.com/svgbml/labkit_public/releases/latest/download/latest.json`, `installMode: passive` and `createUpdaterArtifacts`. `release.yml` signs the installer with the secrets `TAURI_SIGNING_PRIVATE_KEY` and `..._PASSWORD`, uploads the `.sig` and writes `latest.json` (version, signature, address of the renamed setup file; checked with a dry run). In the app the existing update banner shows *Update installeren* in the desktop build when the plugin is there (`window.__TAURI__.updater`, injected by `withGlobalTauri`): check, download, verify, install; the app closes and the installer restarts it. If that fails it says so and *Wat is er nieuw* still leads to the installer; the web app is unchanged. Tested in the browser with a stand-in updater (found, not found, no plugin). **Not tested:** a real signed release; the Rust side is only compiled by `tauri-check.yml`, because this machine has no Rust toolchain. Copies installed before this version have no updater, so they need one manual install. A local `npm run dist` now needs the two signing variables set | Opus 5 |
 | S143–S146 | 276, 277 | ✖ Split source from build and move all in-place tools into modules: **moved forward and replaced by phase 16 (S264–S272)**, because after the Vue migration it blocks every feature step instead of waiting until the end | — |
 
 ## Phase 12: Sanger and SNP analysis (23 steps)
@@ -715,9 +715,8 @@ end of each batch with the full check (286/286).
 ## What to pick up next
 
 Checked 2026-12-01. Every batch in the table is done except these:
-1. **Q2 / S142** (desktop auto-update) waits for the owner: a signing key pair, two repository secrets, the public key, an update source and a yes to changing `release.yml`. The list is in [QUESTIONS.md](QUESTIONS.md).
-2. **F1c / S129**: the gel worker. The handoff note is in the S129 row. After it come S130 (layered gel canvas), and S133 only if S129's numbers ask for it.
-3. **Known bugs** below, each with the **diagnosing-bugs** skill.
+1. **F1c / S129**: the gel worker. The handoff note is in the S129 row. After it come S130 (layered gel canvas), and S133 only if S129's numbers ask for it.
+2. **Known bugs** below, each with the **diagnosing-bugs** skill.
 
 ## Known bugs (not fixed yet)
 
