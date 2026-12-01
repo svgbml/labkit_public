@@ -73,3 +73,14 @@ workflow change.
 - **Undo / later:** if the installed app turns out slow to show its window, set the window's
   `backgroundColor` in `src-tauri/tauri.conf.json` to the theme's background first (no white
   flash), and build a splash only if that is not enough.
+
+### S131, S132: speed-ups the measurements did not ask for
+- **Question:** build the planned fit worker, visible-only chart redraws, rAF batching, a canvas
+  text cache, diff undo, virtual tables, throttled saves and an IndexedDB move anyway?
+- **Chosen:** no. Only the one slow spot the measurements found was fixed (the exact HWE test,
+  S131). The numbers are in the S131 and S132 rows.
+- **Why:** phase 10 says no speed-up without a before and after number. Every other measurement
+  was already well inside budget, and virtual tables would break the code that reads tables from
+  the page (paste, `tblSnap`, the report and the validation cases).
+- **Undo / later:** reopen a row when a measurement crosses a budget, for example typing in a
+  table of more than ~1 500 rows (`perf_budget.py` `INP_MS`), or `localStorage` nearing its quota.
