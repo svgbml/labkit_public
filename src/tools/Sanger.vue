@@ -1161,7 +1161,7 @@ export default {
       const {vals, notes} = autofill(calls), i = this.hs.samples.findIndex(x => x.id === id);
       if (i >= 0) this.hs.samples.splice(i, 1, {id, vals, notes, res: this.hs.samples[i].res || {}}); else this.hs.samples.push({id, vals, notes, res: {}});
     },
-    /* het .csv zoals de webtool het wil: komma's, SampleID en een kolom per SNP; zonder BOM, anders is de eerste kolomnaam niet SampleID */
+    /* het .csv zoals de webtool het wil: komma's, sampleid en een kolom per SNP; zonder BOM, anders is de eerste kolomnaam niet sampleid */
     sheetCsv() { return toCsv(this.hs.panel, this.hs.samples); },
     saveSheet() { saveBlob('hirisplex-' + this.hs.panel + '.csv', new Blob([this.sheetCsv()], {type: 'text/csv'})).catch(() => {}); },
     async copySheet() {

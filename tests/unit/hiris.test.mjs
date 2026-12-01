@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SNPS, PANELS, panelSnps, csvHeader, countAllele, autofill, mergeCalls, naReport, validate, toCsv} from '../../src/lib/hiris.js';
 
-/* de koptekst zoals het R-pakket hirisplexr hem schrijft (SampleID + rsID_allel in de volgorde van de webtool) */
-const HEAD41 = 'SampleID,rs312262906_A,rs11547464_A,rs885479_T,rs1805008_T,rs1805005_T,rs1805006_A,rs1805007_T,rs1805009_C,rs201326893_A,rs2228479_A,rs1110400_C,rs28777_C,rs16891982_C,rs12821256_G,rs4959270_A,rs12203592_T,rs1042602_T,rs1800407_A,rs2402130_G,rs12913832_T,rs2378249_C,rs12896399_T,rs1393350_T,rs683_G,rs3114908_T,rs1800414_C,rs10756819_G,rs2238289_C,rs17128291_C,rs6497292_C,rs1129038_G,rs1667394_C,rs1126809_A,rs1470608_A,rs1426654_G,rs6119471_C,rs1545397_T,rs6059655_T,rs12441727_A,rs3212355_A,rs8051733_C';
+/* de koptekst zoals het sjabloon van de webtool zelf (hirisplexs.csv) hem heeft (sampleid + rsID_allel in de volgorde van de webtool) */
+const HEAD41 = 'sampleid,rs312262906_A,rs11547464_A,rs885479_T,rs1805008_T,rs1805005_T,rs1805006_A,rs1805007_T,rs1805009_C,rs201326893_A,rs2228479_A,rs1110400_C,rs28777_C,rs16891982_C,rs12821256_G,rs4959270_A,rs12203592_T,rs1042602_T,rs1800407_A,rs2402130_G,rs12913832_T,rs2378249_C,rs12896399_T,rs1393350_T,rs683_G,rs3114908_T,rs1800414_C,rs10756819_G,rs2238289_C,rs17128291_C,rs6497292_C,rs1129038_G,rs1667394_C,rs1126809_A,rs1470608_A,rs1426654_G,rs6119471_C,rs1545397_T,rs6059655_T,rs12441727_A,rs3212355_A,rs8051733_C';
 
 test('41, 24 en 6 SNPs, kop gelijk aan de lijst van de webtool', () => {
   assert.equal(SNPS.length, 41); assert.equal(new Set(SNPS.map(s => s.rs)).size, 41);
   assert.equal(PANELS.hirisplex.length, 24); assert.equal(PANELS.irisplex.length, 6);
   assert.equal(csvHeader('hirisplexs'), HEAD41);
   assert.equal(csvHeader('hirisplex'), HEAD41.split(',').slice(0, 25).join(','));
-  assert.equal(csvHeader('irisplex'), 'SampleID,rs12913832_T,rs1800407_A,rs12896399_T,rs16891982_C,rs1393350_T,rs12203592_T');
+  assert.equal(csvHeader('irisplex'), 'sampleid,rs12913832_T,rs1800407_A,rs12896399_T,rs16891982_C,rs1393350_T,rs12203592_T');
   assert.ok(PANELS.irisplex.every(r => PANELS.hirisplex.includes(r)));
 });
 
@@ -57,7 +57,7 @@ test('NA per deelmodel en controle', () => {
 
 test('csv-export', () => {
   const t = toCsv('irisplex', [{id: 'a,b', vals: {rs12913832: '2', rs1800407: '0'}}, {id: 'c', vals: {}}]).split('\n');
-  assert.equal(t[0], 'SampleID,rs12913832_T,rs1800407_A,rs12896399_T,rs16891982_C,rs1393350_T,rs12203592_T');
+  assert.equal(t[0], 'sampleid,rs12913832_T,rs1800407_A,rs12896399_T,rs16891982_C,rs1393350_T,rs12203592_T');
   assert.equal(t[1], '"a,b",2,0,NA,NA,NA,NA'); assert.equal(t[2], 'c,NA,NA,NA,NA,NA,NA');
   assert.equal(panelSnps('hirisplex').length, 24);
 });
