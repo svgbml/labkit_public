@@ -1042,9 +1042,14 @@ export default {
     async alignBatch(k) {
       const gen = this.bgen = (this.bgen || 0) + 1;
       this.bbusy = k.batch.length > 0;
-      const out = await Promise.all(k.batch.map(b => sw().call('callSample', [b.r, k.ref, k.assay, k.o])
-        .then(x => Object.assign(x, {read: b.r, id: b.id}))));
-      if (gen !== this.bgen) return;
+      /* één voor één: de worker doet ze toch na elkaar, en zo wordt niet elke read (met zijn traces) in dezelfde
+         taak gekopieerd; alle twintig tegelijk hield de pagina ~55 ms vast, 100+ ms op een trage CI-machine */
+      const out = [];
+      for (const b of k.batch) {
+        const x = await sw().call('callSample', [b.r, k.ref, k.assay, k.o]);
+        if (gen !== this.bgen) return;
+        out.push(Object.assign(x, {read: b.r, id: b.id}));
+      }
       this.bsamples = out.map(x => markRaw(x)); this.bbusy = false;
     },
     async pickSbe(e) {
