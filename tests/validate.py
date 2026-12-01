@@ -1170,7 +1170,7 @@ def _(pg):
 
 @case('Gelfoto-editor', 'Rf-waarde', 'Rf = looplengte vanaf slotje / afstand slotje–front; front op 400 px, band op 200 px, geen slotjesrij → 0,5')
 def _(pg):
-    v = pg.evaluate("(()=>{ const old=gfWellRows; gfWellRows=()=>[]; __set('gf-front','400'); const r=gfRf(200); gfWellRows=old; __set('gf-front',''); return r; })()")
+    v = pg.evaluate("(()=>{ lkEnsureTool('gelfoto'); const old=gfWellRows; gfWellRows=()=>[]; __set('gf-front','400'); const r=gfRf(200); gfWellRows=old; __set('gf-front',''); return r; })()")
     return [('Rf', v, 0.5, 0.0001)]
 
 
