@@ -179,7 +179,7 @@ in order, and the *any time* batches can be slotted in when that is more useful.
 | Q1b ✅ | Sonnet | S138, S139, S141 | K3 (then *any time*) | anything | — |
 | Q2 🔨 (S140 ✅; S142 waits for a signing key and release settings from the owner, see [QUESTIONS.md](QUESTIONS.md)) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
 | F1a ✅ (2026-12-01: phase 10 re-planned, S125–S127) | Opus 5.5 | **Re-plan phase 10 first** (lazy init and DOM templates may be largely solved by mounting a component only when its tool opens, which phase 16 makes possible), then S125–S127 | K3 | — | diagnosing-bugs (measure first), improve-architecture, to-tickets |
-| F1b | Opus 5 | S122–S124, S128 | F1a | — | diagnosing-bugs |
+| F1b ✅ (2026-12-01; S122–S124 needed no code after F1a, S128 one history fix) | Opus 5 | S122–S124, S128 | F1a | — | diagnosing-bugs |
 | F1c | Opus 5.5 | S129–S133 (S130, S131 are Opus 5) | F1b | — | diagnosing-bugs; tdd for S132 |
 | **Any time (after K3): new tools, built in Vue** | | | | | |
 | SQ1 ✅ | Sonnet | S191–S193 sequence toolbox; S194 after S45 | K3 | anything | — |
