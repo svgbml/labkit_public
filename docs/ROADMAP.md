@@ -5,14 +5,14 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 **Status:** ✅ done · 🔨 started, something left (the row says what) · ⏳ planned · ✖ dropped · *(partly there: …)* = earlier releases already cover part of the step; it is still open
 
 **Model** (last column) is the cheapest model that can do the step well, so the shared usage limit lasts longer. Done steps show "—".
-- **Haiku**: purely mechanical work, such as generated files, a fixed format to copy or a small toggle (1 open step).
-- **Sonnet**: the default. The design is settled and the step extends something that already exists, such as most rework steps (12 open steps).
-- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (15 open steps).
-- **Opus 5.5**: only the architecture steps that everything else builds on, such as new shells and layouts, image analysis, undo, sync, lazy loading, and the alignment engine (7 open steps).
+- **Haiku**: purely mechanical work, such as generated files, a fixed format to copy or a small toggle (no open steps).
+- **Sonnet**: the default. The design is settled and the step extends something that already exists, such as most rework steps (no open steps).
+- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (2 open steps: S130, S142).
+- **Opus 5.5**: only the architecture steps that everything else builds on, such as new shells and layouts, image analysis, undo, sync, lazy loading, and the alignment engine (2 open steps: S129, S133).
 
-**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **237 done, 34 open, 4 dropped** (S143–S146, replaced by phase 16). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
+**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **267 done, 4 open, 4 dropped** (S143–S146, replaced by phase 16). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
 
-## Where it stands (checked 2026-11-23)
+## Where it stands (checked 2026-12-01)
 
 | Phase | Steps | Status |
 |---|---|---|
@@ -26,11 +26,11 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 | Phase 7 charts, figures and data | S80–S96 | ✅ done |
 | Phase 8 rework existing tools | S97–S116 | ✅ done (batch R3 finished 2026-11-26) |
 | Phase 9 structure and workflows | S117–S121, S273 | ✅ done (batches W1a, W1b and W2, 2026-11-26) |
-| Phase 10 performance | S122–S133 | ⏳ not started; F1a re-plans it first |
-| Phase 11 quality, tests and dev | S134–S142 | **part done:** S142 open (batch Q2) |
-| Phase 12 Sanger and SNP analysis | S147–S169 | **part done:** S147–S161 ✅, S162–S169 open |
-| Phase 13 alignment and Clustal Omega | S170–S190 | **part done:** S170–S184 and S186–S189 ✅, S185 and S190 open |
-| Phase 14 sequence toolbox and NCBI | S191–S201 | **part done:** S191–S198 ✅, S199–S201 open |
+| Phase 10 performance | S122–S133 | **part done:** re-planned in F1a; S122–S128, S131, S132 ✅ (batches F1a, F1b, F1c, 2026-12-01). S129 🔨 (the gel worker is left), S130 and S133 wait for it |
+| Phase 11 quality, tests and dev | S134–S142 | **part done:** S142 🔨 waits for a signing key and release settings from the owner ([QUESTIONS.md](QUESTIONS.md)) |
+| Phase 12 Sanger and SNP analysis | S147–S169 | ✅ done (batches SA1a–SA4; S166 checked against the webtool 2026-12-01) |
+| Phase 13 alignment and Clustal Omega | S170–S190 | ✅ done (batches AL1–AL4; S190 and S185 on 2026-12-01) |
+| Phase 14 sequence toolbox and NCBI | S191–S201 | ✅ done (batches SQ1, SQ2 and SA4) |
 | Phase 15 the remaining tools onto Vue | S202–S263 (+S204a) | ✅ done (batches V1a–V7 merged on 2026-11-21, S263 the same day) |
 | Phase 16 one source, one translation path | S264–S272 | ✅ done (batches K1–K3, 2026-11-21; replaces S143–S146) |
 
@@ -45,7 +45,7 @@ over:
 - **S91:** *Standaardcurve* reads a pasted plate grid, but not per instrument.
 - **S93:** *qPCR-analyse* reads a pasted Ct table by its header, but not per instrument.
 
-At the last full `python tools/check.py` (2026-11-22, after batch E2, S51–S55 and S58): **329 of 329 validation checks**, **0 layout problems in Dutch and in English**, 0 untranslated texts and 0 robustness problems; `tests/robust_audit.py` finished on this machine. The two English label overflows in *PCR-mastermix* are gone: the inline `flex:1` on the field block overrode `.row>.fields{flex:1 1 280px}`, so on a phone the wider English recipe names squeezed the block to 3 px.
+At the last full `python tools/check.py` (2026-12-01, after batch AL4): all 22 stages pass, **818 of 818 validation checks**, 0 layout problems in Dutch and in English, 0 untranslated texts and 0 robustness problems. Start-up after phase 10: the start sequence takes ~13 ms, 6 Vue apps and ~4 400 DOM nodes at load (was 109 apps and 18 747 nodes), DOMContentLoaded 70–80 ms in Dutch.
 
 ### Vue migration: how far it is
 
@@ -714,13 +714,10 @@ end of each batch with the full check (286/286).
 
 ## What to pick up next
 
-Checked 2026-11-23. The batch table above still decides what may run together.
-1. AL2b and SA2 are merged (2026-11-23), so AL2c and SA3 can start.
-2. **Finish what is started:** done (S96 and with it C3 on 2026-11-24; S79, G3, before that).
-3. **The cheap and self-contained batches:** Q2 and R3 (C4 is done, 2026-11-25). R3 merges tools that have validation cases, so tdd matters most there.
-4. **The sequence line**, when it is the nearest practical need: SA3 → SA4, and AL2c → AL3 → AL4. SA4 also needs SQ2, which is done.
-5. **W1a**, then **W1b**: the grilling session is done ([W1.md](W1.md)). They change something every tool uses, so each runs alone. **W2** (files in the Windows app) after W1a.
-6. **F1a** last: re-plan phase 10 first, then F1b and F1c as the new rows say.
+Checked 2026-12-01. Every batch in the table is done except these:
+1. **Q2 / S142** (desktop auto-update) waits for the owner: a signing key pair, two repository secrets, the public key, an update source and a yes to changing `release.yml`. The list is in [QUESTIONS.md](QUESTIONS.md).
+2. **F1c / S129**: the gel worker. The handoff note is in the S129 row. After it come S130 (layered gel canvas), and S133 only if S129's numbers ask for it.
+3. **Known bugs** below, each with the **diagnosing-bugs** skill.
 
 ## Known bugs (not fixed yet)
 
