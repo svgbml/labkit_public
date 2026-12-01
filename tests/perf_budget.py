@@ -55,7 +55,7 @@ def run(lang):
     return issues
 
 ALN_FRAME_MS = float(os.environ.get('ALN_FRAME_MS', '16'))
-ALN_PIM_MS = float(os.environ.get('ALN_PIM_MS', '150'))  # S190: zonder worker ~350 ms, met ~60 ms (het tekenen van de cellen)
+ALN_PIM_MS = float(os.environ.get('ALN_PIM_MS', '250'))  # S190: zonder worker ~350 ms (hier) en ver daarboven in CI; met worker ~60 ms hier en 88–158 ms in CI (het tekenen van de 3600 cellen)
 
 def aln():
     """60 sequenties van 5000 kolommen: alleen zichtbare rijen in de DOM, scrollen binnen een frame."""
