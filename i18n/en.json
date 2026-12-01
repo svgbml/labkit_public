@@ -6364,5 +6364,8 @@
 "Te veel reeksen voor de eigen motor: gebruik Clustal Omega bij EBI.": "Too many sequences for the built-in engine: use Clustal Omega at EBI.",
 "Een reeks heeft geen letters.": "A sequence has no letters.",
 "Een reeks is te lang voor de eigen motor: gebruik Clustal Omega bij EBI.": "A sequence is too long for the built-in engine: use Clustal Omega at EBI.",
-"Te veel of te lange reeksen samen voor de eigen motor: gebruik Clustal Omega bij EBI.": "Too many or too long sequences together for the built-in engine: use Clustal Omega at EBI."
+"Te veel of te lange reeksen samen voor de eigen motor: gebruik Clustal Omega bij EBI.": "Too many or too long sequences together for the built-in engine: use Clustal Omega at EBI.",
+"Update installeren": "Install update",
+"De update wordt gedownload en gecontroleerd. Labkit sluit daarna en start opnieuw; je invoer blijft bewaard.": "Downloading and checking the update. Labkit then closes and starts again; your input is kept.",
+"Installeren lukte niet. Download de installer zelf via Wat is er nieuw.": "Installing failed. Download the installer yourself through What's new."
 }

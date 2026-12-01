@@ -531,8 +531,13 @@ const REPO='svgbml/labkit_public', UPDKEY='labkit:v1:upd';
 const cmpVer=(a,b)=>{ const A=String(a).split('.').map(Number), B=String(b).split('.').map(Number); for(let i=0;i<3;i++){ const d=(A[i]||0)-(B[i]||0); if(d) return d>0?1:-1; } return 0; };
 function openExt(u){ try{ if(window.__TAURI__&&window.__TAURI__.opener){ window.__TAURI__.opener.openUrl(u).catch(()=>window.open(u,'_blank','noopener')); return; } }catch(e){} window.open(u,'_blank','noopener'); }
 function updBanner(rel){ const ver=rel.tag_name.replace(/^v/,''), bar=$('#upd-bar'), desk=!!window.__TAURI__, asset=(rel.assets||[]).find(a=>/setup\.exe$/i.test(a.name));
-  bar.innerHTML=`<b>Versie ${esc(ver)} is beschikbaar</b><span>je gebruikt ${APPVER}</span>`+(desk?(asset?`<button type="button" class="primary" data-upd="dl">Installer downloaden</button>`:''):`<button type="button" class="primary" data-upd="reload">Nu vernieuwen</button>`)+`<button type="button" data-upd="notes">Wat is er nieuw</button><button type="button" class="ghost" data-upd="later">Later</button>`;
+  bar.innerHTML=`<b>Versie ${esc(ver)} is beschikbaar</b><span>je gebruikt ${APPVER}</span>`+(desk?(window.__TAURI__.updater?`<button type="button" class="primary" data-upd="inst">${trPlain('Update installeren')}</button>`:asset?`<button type="button" class="primary" data-upd="dl">Installer downloaden</button>`:''):`<button type="button" class="primary" data-upd="reload">Nu vernieuwen</button>`)+`<button type="button" data-upd="notes">Wat is er nieuw</button><button type="button" class="ghost" data-upd="later">Later</button>`;
   bar.style.display='flex'; bar.onclick=e=>{ const k=e.target.dataset&&e.target.dataset.upd; if(!k) return;
+    /* S142: de updater haalt latest.json van de release, controleert de handtekening met de sleutel in tauri.conf.json en
+       installeert; het programma sluit daarbij en de installer start het opnieuw. Lukt het niet, dan de oude downloadlink. */
+    if(k==='inst'){ const st=$('#upd-status'), fail=()=>{ st.innerHTML=note('bad',trPlain('Installeren lukte niet. Download de installer zelf via Wat is er nieuw.')); };
+      st.innerHTML=note('info',trPlain('De update wordt gedownload en gecontroleerd. Labkit sluit daarna en start opnieuw; je invoer blijft bewaard.'));
+      window.__TAURI__.updater.check().then(u=>u?u.downloadAndInstall():fail()).catch(fail); return; }
     if(k==='dl'){ openExt(asset.browser_download_url); $('#upd-status').innerHTML=note('info','De installer wordt gedownload in je browser. Sluit Labkit, voer het bestand uit en start Labkit opnieuw; je invoer blijft bewaard.'); }
     else if(k==='reload'){ const go=()=>location.reload(); try{ navigator.serviceWorker.getRegistration().then(r=>r?r.update():null).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go,go); }catch(err){ go(); } }
     else if(k==='notes') openExt(rel.html_url);
