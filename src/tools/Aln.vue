@@ -182,12 +182,13 @@
     <template v-if="pimOpen">
       <lk-kv v-if="pair" :rows="pair" style="margin-top:12px"/>
       <lk-note v-if="m.names.length > PIMMAX" kind="warn">{{ t('Alleen de eerste ' + PIMMAX + ' sequenties staan in de matrix.') }}</lk-note>
-      <div class="aln-hmw" style="margin-top:12px"><table id="al-hm" class="aln-hm">
+      <lk-note v-if="pimBusy" kind="info">{{ t('De identiteitsmatrix wordt berekend…') }}</lk-note>
+      <div v-if="pim.length" class="aln-hmw" style="margin-top:12px"><table id="al-hm" class="aln-hm">
         <thead><tr><th></th><th v-for="(n, j) in pimNames" :key="j" :title="n">{{ j + 1 }}</th></tr></thead>
         <tbody><tr v-for="(n, i) in pimNames" :key="i"><th :title="n">{{ i + 1 }}: {{ n }}</th>
           <td v-for="(v, j) in pim[i]" :key="j" :style="{background: heat(v)}">{{ pc(v) }}</td></tr></tbody>
       </table></div>
-      <div class="row" style="margin-top:10px"><button type="button" id="al-pimx" @click="exportPim">{{ t('Matrix opslaan als .pim') }}</button></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="al-pimx" :disabled="!pim.length" @click="exportPim">{{ t('Matrix opslaan als .pim') }}</button></div>
     </template>
   </details>
   <!-- S182: de boom tekenen (rechthoekig of radiaal) met taklengtes en schaalstreep; SVG op het scherm, PNG via een canvas buiten de pagina -->
@@ -298,6 +299,8 @@ import {alnFigure, figSvg, figPaint} from '../lib/alnfig.js';
 import {alnProjectWrite, alnProjectRead, PROJ_KEYS} from '../lib/alnproj.js';
 import {alnVariants, alnAddRead} from '../lib/alnvar.js';
 import {pairAlign, pairScore} from '../lib/pairwise.js';
+import {inWorker} from '../lib/inworker.js';
+import AlnWorker from '../workers/aln.worker.js?worker&inline';
 import {parseNewick, treeLeaves, treeLayout, treeSvg, treePaint, njTree, idDist, treeNewick, treeOrder} from '../lib/tree.js';
 
 /* S180: een read uit het Chromatogram (of Sequentie) komt als eigen rij in de uitlijning */
@@ -315,6 +318,11 @@ const PROJ_IDS = {txt: 'al-in', dnd: 'al-dnd', col: 'al-col', cbs: 'al-cbs', thr
   gap: 'al-gap', from: 'al-from', to: 'al-to', xf: 'al-xf', gm: 'al-gm', pa: 'al-pa', pb: 'al-pb', ct: 'al-ct', cl: 'al-cl',
   fgFrom: 'al-fg-from', fgTo: 'al-fg-to', fgPer: 'al-fg-per', fgTitle: 'al-fg-title', fgCons: 'al-fg-cons', vref: 'al-vref', rd: 'al-read', tmode: 'al-tmode', tsrc: 'al-tsrc', tdist: 'al-tdist'};
 const VARMAX = 500, NJMAX = 200, SIDEMAX = 5000, PWMAX = 4e6;  /* ... en cellen in de paarsgewijze matrix (twee keer 2000 letters) */  /* rijen in de variantentabel, sequenties in de NJ-boom, letters per rij naast de boom */  /* rijen in de variantentabel */
+/* S190: een identiteitsmatrix van meer dan zoveel lettervergelijkingen (rijen² / 2 × kolommen) gaat naar de worker;
+   60 × 5000 kolommen kost op de hoofddraad 400–800 ms. Kleiner blijft direct, dan staat de uitkomst er meteen. */
+const PIM_SYNC = 2e6;
+let W = null;
+const aw = () => W || (W = inWorker(() => new AlnWorker(), {parseAlignment, alnPim}));
 const PIMMAX = 60;  /* sequenties in de matrix: 60 x 60 cellen is wat een scherm nog toont */
 const CH = 18, RH = 22, PH = 32, MAXNAME = 24; /* rijhoogte, hoogte van de liniaal en van de plot, naamkolom in tekens */
 
@@ -328,7 +336,7 @@ export default {
       tr: st['al-tr'] != null ? String(st['al-tr']) : '0', code: st['al-code'] != null ? String(st['al-code']) : '1',
       gap: st['al-gap'] != null ? String(st['al-gap']) : '', from: st['al-from'] != null ? String(st['al-from']) : '', to: st['al-to'] != null ? String(st['al-to']) : '',
       xf: st['al-xf'] != null ? String(st['al-xf']) : 'fasta', gm: st['al-gm'] != null ? String(st['al-gm']) : 'ign',
-      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
+      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, pimW: null, pimBusy: false, projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
       fgTitle: st['al-fg-title'] != null ? String(st['al-fg-title']) : '', fgCons: st['al-fg-cons'] != null ? !!st['al-fg-cons'] : true, dnd: st['al-dnd'] != null ? String(st['al-dnd']) : '',
       pwOpen: false, pwA: st['al-pw-a'] != null ? String(st['al-pw-a']) : '', pwB: st['al-pw-b'] != null ? String(st['al-pw-b']) : '',
       pwMode: st['al-pw-mode'] != null ? String(st['al-pw-mode']) : 'global', pwMat: st['al-pw-mat'] != null ? String(st['al-pw-mat']) : 'auto',
@@ -441,8 +449,15 @@ export default {
     outFmts() { return ALN_OUT; },
     outText() { return alnWrite(this.m, this.xf in ALN_OUT ? this.xf : 'fasta'); },
     /* S178: identiteit van alle paren; alleen als het blok open staat */
+    pimJob() { return [this.pimOpen, this.pimSeqs, this.gm]; },
     pimNames() { return this.m.names.slice(0, PIMMAX); },
-    pim() { return this.pimOpen ? alnPim({seqs: this.m.seqs.slice(0, PIMMAX)}, this.gm) : []; },
+    pimSeqs() { return this.m.seqs.slice(0, PIMMAX); },
+    pimBig() { const s = this.pimSeqs; return s.length * s.length / 2 * (s[0] || '').length > PIM_SYNC; },
+    pim() {
+      if (!this.pimOpen) return [];
+      if (!this.pimBig) return alnPim({seqs: this.pimSeqs}, this.gm);
+      const w = this.pimW; return w && w.seqs === this.pimSeqs && w.gm === this.gm ? w.m : [];
+    },
     pair() {
       const a = +this.pa, b = +this.pb, s = this.m.seqs, t = this.t;
       if (!(a >= 0 && a < s.length && b >= 0 && b < s.length)) return null;
@@ -555,6 +570,17 @@ export default {
   },
   beforeUnmount() { if (this.ro) this.ro.disconnect(); if (this.mo) this.mo.disconnect(); },
   watch: {
+    /* S190: een grote matrix in de worker; een antwoord op een oudere vraag telt niet meer */
+    pimJob: {handler() {
+      if (!this.pimOpen || !this.pimBig) { this.pimBusy = false; return; }
+      const seqs = this.pimSeqs, gm = this.gm, w = this.pimW;
+      if (w && w.seqs === seqs && w.gm === gm) return;
+      this.pimBusy = true;
+      aw().call('alnPim', [{seqs}, gm]).then(m => {
+        if (seqs !== this.pimSeqs || gm !== this.gm) return;
+        this.pimW = Object.freeze({seqs, gm, m}); this.pimBusy = false;   /* bevroren: Vue maakt er geen proxy van, dus seqs blijft dezelfde array */
+      }, () => { this.pimBusy = false; });
+    }, immediate: true},
     /* een nieuwe uitlijning begint linksboven */
     m() { const v = this.$refs.view; if (v) { v.scrollLeft = 0; v.scrollTop = 0; } this.sx = this.sy = 0; this.sel = null; this.hand = null; if (+this.ref >= this.m.names.length) this.ref = ''; },
     /* na de render: dan staat de klasse aln-cbs al op het venster */
@@ -565,6 +591,7 @@ export default {
     mot: {handler() { this.paint(); }, flush: 'post'}
   },
   methods: {
+    workerMode() { return W ? W.mode : 'none'; },
     measure() {
       const v = this.$refs.view, p = this.$refs.probe;
       if (!v || !v.clientWidth) return;
