@@ -247,6 +247,21 @@
       </template>
     </template>
   </details>
+  <details id="al-msa-d" class="panel" style="margin-top:12px" @toggle="msaOpen = $event.target.open"><summary style="cursor:pointer;font-weight:600;font-size:14px">{{ t('Een paar korte sequenties uitlijnen') }}</summary>
+    <lk-note kind="info" style="margin-top:12px">{{ t('De eigen motor van LabKit lijnt hier een handvol korte sequenties uit (bijvoorbeeld tien van vijfhonderd letters): paarsgewijze afstanden, een gidsboom en profielen, zoals Clustal W in grote lijnen. Voor meer of langere sequenties, of als de uitkomst ertoe doet, is Clustal Omega bij EBI de juiste keuze; dit is daar geen vervanging voor.') }}</lk-note>
+    <div class="f" style="margin-top:8px"><label for="al-msa-in">{{ t('Sequenties (FASTA)') }}</label>
+      <textarea id="al-msa-in" class="mono" rows="6" v-model="msaIn" spellcheck="false" wrap="off"></textarea></div>
+    <p style="font-size:13px;color:var(--muted);margin:10px 0 0">{{ t('Scoring zoals bij twee sequenties: automatisch DNA of BLOSUM62, gat openen en verlengen met de standaardwaarden van EMBOSS.') }}</p>
+    <template v-if="msaOpen && msaIn.trim()">
+      <lk-note v-if="msaBusy" kind="info">{{ t('De sequenties worden uitgelijnd…') }}</lk-note>
+      <lk-note v-else-if="msa && msa.err" kind="warn">{{ t(msa.err) }}</lk-note>
+      <template v-else-if="msa && msa.seqs">
+        <lk-kv :rows="msaRows" style="margin-top:10px"/>
+        <pre id="al-msa-out" class="mono aln-pw">{{ msaText }}</pre>
+        <div class="row" style="margin-top:10px"><button type="button" id="al-msa-use" @click="msaUse">{{ t('Open als uitlijning') }}</button></div>
+      </template>
+    </template>
+  </details>
   <details v-if="m.format && m.names.length" id="al-cons-d" class="panel" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:14px">{{ t('Geconserveerde stukken') }}</summary>
     <div class="fields" style="margin-top:12px">
       <lk-field v-model="ct" :label="t('Conservering minstens')" for-id="al-ct" unit="%" inputmode="numeric"/>
@@ -300,6 +315,7 @@ import {alnProjectWrite, alnProjectRead, PROJ_KEYS} from '../lib/alnproj.js';
 import {alnVariants, alnAddRead} from '../lib/alnvar.js';
 import {pairAlign, pairScore} from '../lib/pairwise.js';
 import {inWorker} from '../lib/inworker.js';
+import {progressiveAlign} from '../lib/progressive.js';
 import AlnWorker from '../workers/aln.worker.js?worker&inline';
 import {parseNewick, treeLeaves, treeLayout, treeSvg, treePaint, njTree, idDist, treeNewick, treeOrder} from '../lib/tree.js';
 
@@ -322,7 +338,16 @@ const VARMAX = 500, NJMAX = 200, SIDEMAX = 5000, PWMAX = 4e6;  /* ... en cellen 
    60 × 5000 kolommen kost op de hoofddraad 400–800 ms. Kleiner blijft direct, dan staat de uitkomst er meteen. */
 const PIM_SYNC = 2e6;
 let W = null;
-const aw = () => W || (W = inWorker(() => new AlnWorker(), {parseAlignment, alnPim}));
+const aw = () => W || (W = inWorker(() => new AlnWorker(), {parseAlignment, alnPim, progressiveAlign}));
+/* S185: FASTA (of één sequentie per regel) → [{name, seq}] */
+const msaItems = txt => {
+  const out = []; let cur = null;
+  for (const l of String(txt || '').split(/\r?\n/)) {
+    if (l.startsWith('>')) { cur = {name: l.slice(1).trim().split(/\s/)[0] || 'seq' + (out.length + 1), seq: ''}; out.push(cur); }
+    else if (l.trim()) { if (!cur) { out.push({name: 'seq' + (out.length + 1), seq: l.trim()}); } else cur.seq += l.trim(); }
+  }
+  return out;
+};
 const PIMMAX = 60;  /* sequenties in de matrix: 60 x 60 cellen is wat een scherm nog toont */
 const CH = 18, RH = 22, PH = 32, MAXNAME = 24; /* rijhoogte, hoogte van de liniaal en van de plot, naamkolom in tekens */
 
@@ -336,7 +361,7 @@ export default {
       tr: st['al-tr'] != null ? String(st['al-tr']) : '0', code: st['al-code'] != null ? String(st['al-code']) : '1',
       gap: st['al-gap'] != null ? String(st['al-gap']) : '', from: st['al-from'] != null ? String(st['al-from']) : '', to: st['al-to'] != null ? String(st['al-to']) : '',
       xf: st['al-xf'] != null ? String(st['al-xf']) : 'fasta', gm: st['al-gm'] != null ? String(st['al-gm']) : 'ign',
-      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, pimW: null, pimBusy: false, projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
+      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, pimW: null, pimBusy: false, msaOpen: false, msa: null, msaBusy: false, msaIn: st['al-msa-in'] != null ? String(st['al-msa-in']) : '', projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
       fgTitle: st['al-fg-title'] != null ? String(st['al-fg-title']) : '', fgCons: st['al-fg-cons'] != null ? !!st['al-fg-cons'] : true, dnd: st['al-dnd'] != null ? String(st['al-dnd']) : '',
       pwOpen: false, pwA: st['al-pw-a'] != null ? String(st['al-pw-a']) : '', pwB: st['al-pw-b'] != null ? String(st['al-pw-b']) : '',
       pwMode: st['al-pw-mode'] != null ? String(st['al-pw-mode']) : 'global', pwMat: st['al-pw-mat'] != null ? String(st['al-pw-mat']) : 'auto',
@@ -449,6 +474,18 @@ export default {
     outFmts() { return ALN_OUT; },
     outText() { return alnWrite(this.m, this.xf in ALN_OUT ? this.xf : 'fasta'); },
     /* S178: identiteit van alle paren; alleen als het blok open staat */
+    msaJob() { return this.msaOpen ? this.msaIn : null; },
+    msaRows() {
+      const r = this.msa, t = this.t;
+      return [[t('Sequenties'), lkNumIn(r.seqs.length)], [t('Lengte van de uitlijning'), lkNumIn(r.seqs[0].length)],
+        [t('Scoring'), r.matrix === 'DNA' ? t('DNA (gelijk +5, verschil −4)') : r.matrix], [t('Gidsboom (UPGMA)'), '<span class="mono">' + esc(r.tree) + '</span>']];
+    },
+    /* blokken van 60 kolommen met de namen ervoor, zoals een Clustal-bestand */
+    msaText() {
+      const r = this.msa, w = Math.min(16, Math.max(4, ...r.names.map(n => n.length))), out = [];
+      for (let k = 0; k < r.seqs[0].length; k += 60) { r.names.forEach((n, i) => out.push((n.length > w ? n.slice(0, w) : n).padEnd(w) + ' ' + r.seqs[i].slice(k, k + 60))); out.push(''); }
+      return out.join('\n');
+    },
     pimJob() { return [this.pimOpen, this.pimSeqs, this.gm]; },
     pimNames() { return this.m.names.slice(0, PIMMAX); },
     pimSeqs() { return this.m.seqs.slice(0, PIMMAX); },
@@ -570,6 +607,16 @@ export default {
   },
   beforeUnmount() { if (this.ro) this.ro.disconnect(); if (this.mo) this.mo.disconnect(); },
   watch: {
+    /* S185: altijd in de worker (twintig sequenties van tweeduizend letters zijn seconden rekenwerk); een antwoord op
+       een oudere invoer telt niet meer */
+    msaJob(txt) {
+      if (txt == null || !txt.trim()) { this.msa = null; this.msaBusy = false; return; }
+      this.msaBusy = true;
+      aw().call('progressiveAlign', [msaItems(txt)]).then(r => {
+        if (txt !== this.msaJob) return;
+        this.msa = Object.freeze(r); this.msaBusy = false;
+      }, e => { if (txt === this.msaJob) { this.msa = {err: String(e && e.message || e)}; this.msaBusy = false; } });
+    },
     /* S190: een grote matrix in de worker; een antwoord op een oudere vraag telt niet meer */
     pimJob: {handler() {
       if (!this.pimOpen || !this.pimBig) { this.pimBusy = false; return; }
@@ -781,6 +828,7 @@ export default {
       cv.toBlob(bl => { if (bl) saveBlob('boom.png', bl).catch(() => {}); }, 'image/png');
     },
     treeSvgSave() { saveBlob('boom.svg', new Blob([treeSvg(this.treeL, {bg: '#fff'})], {type: 'image/svg+xml'})).catch(() => {}); },
+    msaUse() { const r = this.msa; this.txt = r.names.map((n, i) => '>' + n + '\n' + r.seqs[i]).join('\n') + '\n'; },
     pwUse() { const [A, B] = this.pwIn; this.txt = '>' + A.name + '\n' + this.pw.a + '\n>' + B.name + '\n' + this.pw.b + '\n'; },
     exportPim() { saveBlob('identiteit.pim', new Blob([pimWrite(this.pimNames, this.pim)], {type: 'text/plain'})).catch(() => {}); },
     /* een geconserveerd stuk (consensus, zonder gaten) als regel in de Primerkaart */
