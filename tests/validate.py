@@ -2621,5 +2621,29 @@ def _(pg):
     pg.evaluate("()=>{__set('al-pw-a','');__set('al-pw-b','');__set('al-pw-mat','auto');__set('al-pw-go','10');__set('al-pw-ge','0,5');__set('al-in','')}")
     return out
 
+@case('Alignment bekijken', 'Een paar korte sequenties uitlijnen (progressief)', 'Zelf opgesteld uit één voorouder (33 aminozuren) met een substitutie, een deletie van drie, een insertie van drie en een kortere staart; methode in grote lijnen als Clustal W (Thompson, Higgins & Gibson 1994, Nucleic Acids Res 22:4673): de rijen zonder gaten zijn de invoer, de gemeenschappelijke stukken staan in één kolom, de deletie is één gat van drie')
+def _(pg):
+    base = 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ'
+    S = [('orig', base), ('subst', base.replace('AYIAK', 'AYLAK')), ('del3', base[:12] + base[15:]), ('ins3', base[:20] + 'GGG' + base[20:]), ('kort', base[:28])]
+    fasta = '\n'.join('>' + n + '\n' + s for n, s in S)
+    pg.evaluate("__go('aln')"); pg.evaluate(ALN_OPEN, 'al-msa-d')
+    pg.evaluate("t=>__set('al-msa-in',t)", fasta)
+    pg.wait_for_function("document.getElementById('al-msa-out')", timeout=10000)
+    r = pg.evaluate("({names: __alnVm.msa.names, seqs: __alnVm.msa.seqs, note: !!document.querySelector('#al-msa-d .note')})")
+    rows = r['seqs']
+    same = all(row.replace('-', '') == s for row, (n, s) in zip(rows, S))
+    col = rows[0].find('LEERLG')
+    ins = rows[3].find('GGG')
+    dele = ''.join(c for i, c in enumerate(rows[2]) if not (ins <= i < ins + 3))
+    out = [('rijen zonder gaten = invoer', 1 if same and r['names'] == [n for n, _ in S] else 0, 1, 0),
+           ('alle rijen even lang', len(set(map(len, rows))), 1, 0),
+           ('LEERLG in één kolom', 1 if all(row.find('LEERLG') == col for row in rows[:4]) else 0, 1, 0),
+           ('deletie als één gat van drie', 1 if dele == 'MKTAYIAKQRQI---KSHFSRQLEERLGLIEVQ' else 0, 1, 0),
+           ('melding over EBI zichtbaar', 1 if r['note'] else 0, 1, 0)]
+    pg.evaluate("document.getElementById('al-msa-use').click()"); pg.wait_for_timeout(250)
+    out.append(('als uitlijning geopend', 1 if pg.evaluate("__alnVm.m.seqs.length") == 5 else 0, 1, 0))
+    pg.evaluate("()=>{__set('al-msa-in','');__set('al-in','')}")
+    return out
+
 if __name__ == '__main__':
     main()
