@@ -168,7 +168,7 @@ def heap():
 GEL_MS = float(os.environ.get('GEL_MS', '1000'))
 INP_MS = float(os.environ.get('INP_MS', '100'))
 # zwaarste tools bij typen (S135: alle tools gemeten, deze zaten bovenaan) plus de grote dataplakvelden
-INP_TOOLS = ['qplate', 'km', 'oplossing', 'curve', 'qpcr', 'pcr', 'reeks', 'stat', 'elisa', 'seq']
+INP_TOOLS = ['qplate', 'km', 'oplossing', 'curve', 'qpcr', 'pcr', 'reeks', 'stat', 'elisa', 'seq', 'hwe']  # hwe sinds S131 (de exacte toets liep bij elke toets)
 
 def gel_inp():
     """Gel-editorbenchmark (beste van drie) en de reactietijd bij typen in INP_TOOLS."""
