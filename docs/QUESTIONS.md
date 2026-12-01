@@ -64,3 +64,12 @@ workflow change.
   second way to render a tool. The memory and start-up gains came from lazy mounting.
 - **Undo / later:** if a future measurement wants fewer nodes, build qPCR's plate designer in
   `calc.qplate` on first open instead of at module load (`src/legacy/nt/46_qplate.js`).
+
+### S123: a splash screen in the desktop app
+- **Question:** build a splash for the Windows app while the page loads?
+- **Chosen:** no.
+- **Why:** after F1a the page reaches DOMContentLoaded in about 84 ms, so a splash would only
+  flash. A Tauri build also can't be tested in these sessions (`tauri-check.yml` only compiles it).
+- **Undo / later:** if the installed app turns out slow to show its window, set the window's
+  `backgroundColor` in `src-tauri/tauri.conf.json` to the theme's background first (no white
+  flash), and build a splash only if that is not enough.
