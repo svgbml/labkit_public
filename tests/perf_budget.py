@@ -55,6 +55,7 @@ def run(lang):
     return issues
 
 ALN_FRAME_MS = float(os.environ.get('ALN_FRAME_MS', '16'))
+ALN_PIM_MS = float(os.environ.get('ALN_PIM_MS', '150'))  # S190: zonder worker ~350 ms, met ~60 ms (het tekenen van de cellen)
 
 def aln():
     """60 sequenties van 5000 kolommen: alleen zichtbare rijen in de DOM, scrollen binnen een frame."""
@@ -73,13 +74,23 @@ def aln():
           ts.sort((a,b)=>a-b);
           return {rows:document.querySelectorAll('#al-view .aln-seq').length, p95:ts[95],
                   last:[...document.querySelectorAll('#al-view .aln-ruler span')].pop().textContent}; }""")
+        # S190: de identiteitsmatrix van deze 60 x 5000 gaat naar de worker; de pagina mag niet langer dan ALN_PIM_MS vastzitten
+        r.update(pg.evaluate("""async()=>{ let gap=0, last=performance.now(), go=true;
+          const tick=()=>{ const n=performance.now(); gap=Math.max(gap,n-last); last=n; if(go) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+          document.getElementById('al-pim-d').open=true;
+          for(let i=0;i<500&&document.querySelectorAll('#al-hm tbody tr').length<60;i++) await new Promise(r=>setTimeout(r,10));
+          go=false; return {pimGap:gap, pimRows:document.querySelectorAll('#al-hm tbody tr').length, pimMode:__alnVm.workerMode()}; }"""))
         b.close()
     issues = []
     if r['rows'] >= 60 or r['rows'] < 10: issues.append(f"alignmentviewer: {r['rows']} rijen in de DOM (verwacht alleen de zichtbare)")
     if r['last'] != '5000': issues.append(f"alignmentviewer: liniaal eindigt op {r['last']}, verwacht 5000")
     if r['p95'] > ALN_FRAME_MS: issues.append(f"alignmentviewer: scrollstap {r['p95']:.1f} ms > {ALN_FRAME_MS} ms")
+    if r['pimRows'] != 60: issues.append(f"identiteitsmatrix: {r['pimRows']} van de 60 rijen")
+    if r['pimMode'] != 'worker': issues.append(f"identiteitsmatrix: worker draait niet vanaf file:// (mode {r['pimMode']})")
+    if r['pimGap'] > ALN_PIM_MS: issues.append(f"identiteitsmatrix: pagina {r['pimGap']:.0f} ms vast > {ALN_PIM_MS:.0f} ms")
     issues += ['scriptfout: ' + e for e in errs]
-    print(f"[aln] 60 x 5000 kolommen: {r['rows']} rijen in de DOM, scrollstap p95 {r['p95']:.1f} ms" + ('' if issues else ', in orde'))
+    print(f"[aln] 60 x 5000 kolommen: {r['rows']} rijen in de DOM, scrollstap p95 {r['p95']:.1f} ms, identiteitsmatrix ({r['pimMode']}) langste blokkade {r['pimGap']:.0f} ms" + ('' if issues else ', in orde'))
+    ROWS.append(('Identiteitsmatrix 60 x 5000, langste blokkade', f"{r['pimGap']:.0f} ms", f'{ALN_PIM_MS:.0f} ms'))
     ROWS.append(('Alignmentviewer scrollstap p95', f"{r['p95']:.1f} ms", f'{ALN_FRAME_MS:g} ms'))
     return issues
 
