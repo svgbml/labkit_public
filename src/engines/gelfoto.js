@@ -92,14 +92,21 @@ function peaks(a,minDist,minProm){ const idx=[]; for(let i=1;i<a.length-1;i++) i
   const prom=i=>{ let l=i,lm=a[i]; while(l>0&&a[l]<=a[i]){ l--; lm=Math.min(lm,a[l]); if(i-l>minDist*3) break; } let r=i,rm=a[i]; while(r<a.length-1&&a[r]<=a[i]){ r++; rm=Math.min(rm,a[r]); if(r-i>minDist*3) break; } return a[i]-Math.max(lm,rm); };
   const c=idx.map(i=>({i,v:a[i],p:prom(i)})).filter(o=>o.p>=minProm).sort((x,y)=>y.v-x.v); const out=[]; c.forEach(o=>{ if(out.every(q=>Math.abs(q.i-o.i)>=minDist)) out.push(o); }); return out; }
 /* kamtanden (putjes) als referentie: zoekt in de bovenste helft een strook met regelmatig herhaalde horizontale randen */
-function gfWells(){ const P=gfProc(), {w,h}=P, g0=P.sig; if(w<40||h<40) return null;
+/* S129: het resultaat hangt alleen af van gfProc(), dus het wordt onder dezelfde sleutel bewaard (elke lanedetectie
+   riep dit opnieuw aan; ~110 ms op een foto van 2400 px); een kopie terug, zodat niemand de bewaarde versie wijzigt */
+function gfWells(){ const P=gfProc(); if(gf.cache.wk!==gf.cache.pk){ gf.cache.wells=gfWellsCalc(P); gf.cache.wk=gf.cache.pk; }
+  const b=gf.cache.wells; return b?{...b,xs:b.xs.slice()}:null; }
+function gfWellsCalc(P){ const {w}=P, g0=P.sig; if(w<40||P.h<40) return null;
+  /* alleen de bovenste helft wordt gelezen (tot rij yMax+1); vervagen met straal 2 tot yMax+3 geeft daar dezelfde
+     waarden als de hele foto vervagen (S129) */
+  const h=Math.min(P.h,Math.round(P.h*0.5)+4), H=P.h;
   /* licht vervagen tegen ruis, dan verticale gradiënt (bovenkant/onderkant van de putjes) */
   const bl=(src,r)=>{ const t=new Float32Array(w*h), o=new Float32Array(w*h); for(let y=0;y<h;y++){ const row=src.subarray(y*w,(y+1)*w), sm=smooth(row,r); t.set(sm,y*w); } const col=new Float32Array(h); for(let x=0;x<w;x++){ for(let y=0;y<h;y++) col[y]=t[y*w+x]; const sm=smooth(col,r); for(let y=0;y<h;y++) o[y*w+x]=sm[y]; } return o; };
-  const g=bl(g0,2), yMax=Math.round(h*0.5), x0=Math.round(w*0.03), x1=Math.round(w*0.97);
+  const g=bl(g0,2), yMax=Math.round(H*0.5), x0=Math.round(w*0.03), x1=Math.round(w*0.97);
   const Ey=(x,y)=>Math.abs(g[(y+1)*w+x]-g[(y-1)*w+x]);
   const R=new Float32Array(yMax); for(let y=1;y<yMax;y++){ let s=0; for(let x=x0;x<x1;x++) s+=Ey(x,y); R[y]=s/(x1-x0); }
-  const Rs=smooth(R,h/150), med=[...Rs].sort((a,b)=>a-b)[yMax>>1], hb=Math.max(2,Math.round(h/60)); let best=null;
-  for(let yb=Math.max(hb+1,Math.round(h*0.04));yb<yMax-hb-1;yb++){ if(!(Rs[yb]>=Rs[yb-1]&&Rs[yb]>Rs[yb+1]&&Rs[yb]>1.5*med)) continue;
+  const Rs=smooth(R,H/150), med=[...Rs].sort((a,b)=>a-b)[yMax>>1], hb=Math.max(2,Math.round(H/60)); let best=null;
+  for(let yb=Math.max(hb+1,Math.round(H*0.04));yb<yMax-hb-1;yb++){ if(!(Rs[yb]>=Rs[yb-1]&&Rs[yb]>Rs[yb+1]&&Rs[yb]>1.5*med)) continue;
     const C0=new Float32Array(w); for(let y=yb-hb;y<=yb+hb;y++) for(let x=1;x<w-1;x++) C0[x]+=Ey(x,y); const C=smooth(C0,w/200), srt=[...C].sort((a,b)=>a-b), lo=srt[Math.floor(w*0.1)], hi=srt[Math.floor(w*0.9)], t=lo+0.35*(hi-lo);
     const runs=[]; let st=-1; for(let x=0;x<=w;x++){ const on=x<w&&C[x]>t; if(on&&st<0) st=x; if(!on&&st>=0){ const r=runs[runs.length-1]; if(r&&st-r[1]<w/80) r[1]=x-1; else runs.push([st,x-1]); st=-1; } }
     const xs=runs.filter(r=>r[1]-r[0]>w/60).map(r=>(r[0]+r[1])/2); if(xs.length<3) continue;
