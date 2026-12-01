@@ -2,7 +2,7 @@
 Labkit BML - opstarttijd en taalbestanden.
 
 Laadt de app in het Nederlands en het Engels en controleert:
-- DOMContentLoaded blijft onder het budget (standaard 2500 ms; LABKIT_BUDGET_MS om aan te passen);
+- DOMContentLoaded blijft onder het budget (standaard 2500 ms; LABKIT_BUDGET_MS om aan te passen); ook het eerste beeld (FCP, S124) staat erbij;
 - het Engelse woordenboek (i18n-en.js) wordt alleen voor Engels geladen;
 - in het Engels zijn de koppen van alle tools vertaald, ook van tools die niet open staan
   (sinds S271 in één vertaalronde bij het opstarten, zonder observer of luie modus);
@@ -37,8 +37,10 @@ def run(lang):
         best = None
         for _ in range(3):  # beste van drie: de eerste keer is de schijfcache nog koud
             pg.goto('about:blank'); pg.goto(URL); pg.wait_for_load_state('load')
-            dcl = pg.evaluate("Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)")
-            best = dcl if best is None else min(best, dcl)
+            dcl, fcp = pg.evaluate("async()=>{ await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,50)));"  # het eerste beeld valt na 'load'
+                                   " return [Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd),"
+                                   " Math.round((performance.getEntriesByName('first-contentful-paint')[0]||{startTime:-1}).startTime)]; }")
+            if best is None or dcl < best: best, bfcp = dcl, fcp
         pending = pg.evaluate("LANG!=='en'?[]:[...document.querySelectorAll('section.tool .tool-head h2')].filter(h=>{ const v=I18N_EN[h.innerHTML.trim()]; return v!=null&&v!==h.innerHTML.trim(); }).map(h=>h.closest('section').id)")
         b.close()
     issues = []
@@ -47,8 +49,9 @@ def run(lang):
     if lang == 'en' and 'i18n-en.js' not in files: issues.append('Engels woordenboek niet geladen')
     if pending: issues.append(f'{len(pending)} toolkoppen niet vertaald: ' + ', '.join(pending[:5]))
     issues += ['scriptfout: ' + e for e in errs]
-    print(f'[{lang}] DOMContentLoaded {best} ms (budget {BUDGET} ms)' + ('' if issues else ', in orde'))
+    print(f'[{lang}] DOMContentLoaded {best} ms (budget {BUDGET} ms), eerste beeld (FCP) {bfcp} ms' + ('' if issues else ', in orde'))
     ROWS.append((f'Opstarttijd (DOMContentLoaded, {lang})', f'{best} ms', f'{BUDGET} ms'))
+    ROWS.append((f'Eerste beeld (first contentful paint, {lang})', f'{bfcp} ms', '—'))
     return issues
 
 ALN_FRAME_MS = float(os.environ.get('ALN_FRAME_MS', '16'))
