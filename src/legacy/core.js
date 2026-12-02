@@ -62,14 +62,14 @@ function hydSel(name){ const f=hydFind(name); return `<select data-k="h" data-g=
    overblijft is het stappenschema op het canvas: calc.oplossing() tekent dat, en de component
    roept het na elke render aan. loadRecipe() blijft bestaan omdat de werkstromen en het
    opdrachtpalet een recept kunnen laden. */
-function loadRecipe(k){ recipeKey=k; const vm=window.__oplosVm; if(vm){ vm.preset=k; } }
+function loadRecipe(k){ recipeKey=k; lkEnsureTool('oplossing'); const vm=window.__oplosVm; if(vm){ vm.preset=k; } }
 calc.oplossing=function(){ try{ bufImg(); }catch(e){} };
 /* ================= REEKS / KVE =================
    De velden, de tabel en de uitkomst staan in src/tools/Reeks.vue. De tellingen per buis
    blijven hier staan, want tblSnap()/tblRestore() bewaren ze en tests/validate.py zet ze;
    buildReeks() laadt ze daarna in de component. */
 let reeksCounts={4:['TNTC','TNTC'],5:['243','251'],6:['27','31']};
-function buildReeks(){ const vm=window.__reeksVm; if(vm) vm.load(reeksCounts); }
+function buildReeks(){ const vm=window.__reeksVm; if(vm) vm.load(reeksCounts); }   /* S126: alleen als Reeks al is opgezet; hij laadt reeksCounts zelf bij het opzetten */
 calc.reeks=function(){};
 
 /* ================= TELKAMER ================= */

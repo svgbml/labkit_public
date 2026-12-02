@@ -9,12 +9,11 @@
    HIrisPlex = de eerste 24 van die lijst, IrisPlex = zes ervan in een eigen volgorde. Kolomnamen rsID_allel.
    De publicaties: Walsh e.a. 2013, Forensic Sci Int Genet 7:98–115 (HIrisPlex); Chaitanya e.a. 2018, Forensic Sci Int
    Genet 35:123–135 (HIrisPlex-S).
-   NOG TE CONTROLEREN (de webtool zelf was bij het bouwen niet bereikbaar, ECONNREFUSED): (1) de exacte koptekst van het
-   sjabloon van de webtool zelf (hier 'SampleID' zoals in hirisplexr), (2) welke SNP's per deelmodel meedoen (oog 6, haar
+   NOG TE CONTROLEREN (de webtool zelf was bij het bouwen niet bereikbaar, ECONNREFUSED): (1) (gecontroleerd 30-11-2026 aan hirisplex.erasmusmc.nl/examples/hirisplexs.csv en hirisplex.csv: de eerste kolom heet 'sampleid', kleine letters; de SNP-kolommen kloppen; het IrisPlex-voorbeeld gaf 404 en volgt dezelfde vorm), (2) welke SNP's per deelmodel meedoen (oog 6, haar
    22 van de 24, huid 36 van de 41), (3) het tweede allel van elke SNP (S200 haalt dat bij dbSNP op). */
 
 export const HIRIS_SRC = 'hirisplexr 0.1.0 (CRAN), inst/extdata/hirisplex_panels.csv, naar de webtool en handleiding van het Erasmus MC; Walsh e.a. 2013; Chaitanya e.a. 2018';
-export const ID_COL = 'SampleID';
+export const ID_COL = 'sampleid';
 
 /* [rs, allel dat de webtool telt] in de volgorde van de webtool (HIrisPlex-S) */
 export const SNPS = [
@@ -110,7 +109,7 @@ export function validate(vals, panel) {
 }
 
 const cell = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-/* het .csv voor de webtool: SampleID en een kolom per SNP van het paneel; een lege cel wordt NA */
+/* het .csv voor de webtool: sampleid en een kolom per SNP van het paneel; een lege cel wordt NA */
 export function toCsv(panel, samples) {
   const snps = panelSnps(panel);
   return [csvHeader(panel)].concat(samples.map(s => [cell(String(s.id || ''))].concat(snps.map(x => s.vals && s.vals[x.rs] ? s.vals[x.rs] : 'NA')).join(','))).join('\n') + '\n';

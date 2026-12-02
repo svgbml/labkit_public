@@ -86,16 +86,31 @@ export function mountTool(sel, options, opts = {}) {
   } catch (e) { console.error('Vue kon ' + sel + ' niet opzetten', e); return null; }
 }
 
-/* Een tool pas opzetten als hij voor het eerst open gaat (S163). Er is geen dynamische import(),
-   dus de code zit wel in de bundel; wat er wacht is het opzetten zelf. route() roept calc[tool]
-   aan bij het openen, en lkEnsureTool(tool) zet hem ook op als andere code zijn velden nodig
-   heeft (Sequentie stuurt een referentie door). lkLazy(tool): wacht deze tool nog? */
-const LAZY = {};
-export function mountLazy(tool, sel, options, opts) {
-  LAZY[tool] = () => { delete LAZY[tool]; return mountTool(sel, options, opts); };
-  calc[tool] = () => { lkEnsureTool(tool); };
+/* Een tool pas opzetten als hij voor het eerst open gaat (S163; sinds S125 voor bijna elke tool).
+   Er is geen dynamische import(), dus de code zit wel in de bundel; wat er wacht is het opzetten
+   zelf: de Vue-boom, de DOM en het eerste rekenwerk. route() roept calc[tool] aan bij het openen,
+   en lkEnsureTool(tool) zet hem ook op als andere code zijn velden nodig heeft (een deellink,
+   ongedaan maken, het rapport, Stuur door naar). onCalc(vm, e) is wat calc[tool] daarna doet,
+   bv. vm => vm.draw(). lkLazy(tool): wacht deze tool nog? */
+const LAZY = {}, MOUNTED = {};
+export function mountLazy(tool, sel, options, opts, onCalc) {
+  lazyRun(tool, () => mountTool(sel, options, opts), onCalc && ((m, e) => { if (m && m.vm) onCalc(m.vm, e); }));
 }
-export function lkEnsureTool(tool) { return LAZY[tool] ? LAZY[tool]() : null; }
+/* hetzelfde voor een tool die meer doet dan één component opzetten (de gel-editor: vijftien
+   componenten en de demo-gel, S127); fn() geeft terug wat lkEnsureTool() daarna teruggeeft,
+   onCalc(wat fn gaf, e) is wat calc[tool] daarna doet */
+export function lazyRun(tool, fn, onCalc) {
+  LAZY[tool] = () => {
+    delete LAZY[tool];
+    MOUNTED[tool] = fn() || {};
+    /* eerst de standaardtabellen voor de geschiedenis (S128), dan de bewaarde rijen (src/legacy/app.js) */
+    if (typeof histBase === 'function') histBase(tool);
+    if (window.lkBooted && typeof tblRestoreLate === 'function') tblRestoreLate();
+    return MOUNTED[tool];
+  };
+  calc[tool] = e => { const m = lkEnsureTool(tool); if (onCalc) onCalc(m, e); };
+}
+export function lkEnsureTool(tool) { return LAZY[tool] ? LAZY[tool]() : (MOUNTED[tool] || null); }
 export const lkLazy = tool => !!LAZY[tool];
 window.lkEnsureTool = lkEnsureTool; window.lkLazy = lkLazy;
 

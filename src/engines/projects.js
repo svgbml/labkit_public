@@ -40,7 +40,15 @@ export const reloadTo = hash => {
 export const isFrozen = () => frozen;
 
 /* bij welke tool een element-id hoort: de sectie waar het in staat */
-const toolOf = id => { const el = document.getElementById(id), s = el && el.closest('section.tool'); return s ? s.dataset.tool || s.id.replace(/^t-/, '') : null; };
+/* S126: een veld van een tool die nog niet is opgezet staat niet in de pagina; vindt toolOf een id
+   niet, dan zet hij eenmalig alle wachtende tools op, zodat het veld een eigenaar krijgt (anders
+   valt zijn invoer bij een run of project buiten de run) */
+let allWoken = false;
+const toolOf = id => {
+  let el = document.getElementById(id);
+  if (!el && !allWoken) { allWoken = true; TOOLS.forEach(t => lkEnsureTool(t)); el = document.getElementById(id); }
+  const s = el && el.closest('section.tool'); return s ? s.dataset.tool || s.id.replace(/^t-/, '') : null;
+};
 /* de stappen van een werkstroom; WF komt uit src/legacy/nt/99z_ux.js */
 export const wfSteps = wf => { const w = Array.isArray(window.WF) ? window.WF.find(x => x.id === wf) : null; return w ? w.steps : []; };
 export const wfName = wf => { const w = Array.isArray(window.WF) ? window.WF.find(x => x.id === wf) : null; return w ? w.n : wf; };

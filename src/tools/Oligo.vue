@@ -108,6 +108,7 @@ const chip = (ok, html) => `<span class="chip ${ok ? 'ok' : 'warn'}">${html}</sp
 
 export default {
   name: 'Oligo',
+  created() { window.__olVm = this; },
   data() {
     const st = typeof storeGet === 'function' ? storeGet() : {};
     const g = (id, d) => (st[id] != null ? String(st[id]) : lkNumIn(d));
