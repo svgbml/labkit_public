@@ -286,7 +286,9 @@ export function start() {
 
   /* qPCR-plaatindeling: de plaatontwerper (#qp2-pld) is een DOM-widget buiten de Vue-boom en meldt
      wijzigingen via window.__qpVm.onPlate(); calc.qplate() laat de tekening opnieuw maken. */
-  mountLazy('qplate', '#qp-app', Qplate, undefined, vm => vm.reflow());
+  /* S130: reflow() bouwt de hele plaatontwerper opnieuw; dat hoort bij openen, delen en ongedaan maken (calc.qplate()
+     zonder event). Bij typen in de tool (het invoerevent) regenereert de component zelf al: 5 → 2 lay-outs per toets */
+  mountLazy('qplate', '#qp-app', Qplate, undefined, (vm, e) => { if (!e || !e.type) vm.reflow(); });
 
   /* qPCR-analyse (ΔΔCt) tekent de staafgrafiek op een canvas, dus calc.qpcr() laat de component
      opnieuw tekenen. De Ct-tabel (qp-tbl) is een lk-etable die zelf op TBLDEF/ADDBTN staat. */
