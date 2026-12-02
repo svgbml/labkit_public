@@ -56,7 +56,7 @@ const loc = v => (LANG === 'en' ? trPlain(v, true) : v);
 const stored = (id, d) => { try { const v = storeGet()[id]; return v == null ? d : v; } catch (e) { return d; } };
 
 const hm2m = t => { const m = String(t).match(/^(\d{1,2})[:.](\d{2})$/); return m ? +m[1] * 60 + +m[2] : NaN; },
-  m2hm = m => { const d = Math.floor(m / 1440), r = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(Math.round(r % 60)).padStart(2, '0')}${d > 0 ? ` (+${d} d)` : ''}`; };
+  m2hm = m => { m = Math.round(m); const d = Math.floor(m / 1440), r = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(Math.round(r % 60)).padStart(2, '0')}${d > 0 ? ` (+${d} d)` : ''}`; };
 
 const DEF = [['Competente cellen ontdooien op ijs', '10', 'wachten'], ['DNA toevoegen en mengen', '10', 'handwerk'], ['Incuberen op ijs', '30', 'wachten'], ['Heat shock 42 °C', '1', 'handwerk'], ['Herstel in SOC, 37 °C schudden', '60', 'wachten'], ['Uitplaten op LB-amp', '20', 'handwerk'], ['Gel gieten voor kolonie-PCR', '30', 'handwerk'], ['Platen incuberen 37 °C', '960', 'wachten']];
 
@@ -84,7 +84,7 @@ export default {
       return {S, t0, te, t, tot, hands, dayEnd, lastHands};
     },
     kvRows() {
-      const {tot, hands, lastHands} = this.m, t = this.t, dur = x => t(`${Math.floor(x / 60)} u ${Math.round(x % 60)} min`);
+      const {tot, hands, lastHands} = this.m, t = this.t, dur = x => (x = Math.round(x), t(`${Math.floor(x / 60)} u ${x % 60} min`));
       return [[t('Totale duur'), dur(tot)], [t('Handwerk'), dur(hands)], [t('Laatste handwerk klaar om'), this.hm(lastHands)]];
     },
     outCols() {
@@ -127,7 +127,7 @@ export default {
     draw() {
       const cv = document.getElementById('xp-cv'); if (!cv || !this.m) return;
       const {S, t0, te} = this.m, tot = this.m.tot, title = this.title;
-      const span = Math.min(tot, Math.max(...S.filter(s => !s.w || s.d <= 240).map(s => s.b)) - t0 || tot), W = 760, rh = 24, H = 60 + S.length * rh + 40, L = 230, sc = (W - L - 30) / Math.max(span, 1);
+      const span = Math.min(tot, Math.max(t0, ...S.filter(s => !s.w || s.d <= 240).map(s => s.b)) - t0 || tot), W = 760, rh = 24, H = 60 + S.length * rh + 40, L = 230, sc = (W - L - 30) / Math.max(span, 1);
       pShow(cv, W, H, (x) => { pTitle(x, title, W); const Y = i => 46 + i * rh; x.font = '12px ' + PFONT(); x.textBaseline = 'middle';
         const stp = Math.max(60, Math.ceil(span / 12 / 60) * 60); for (let m = Math.ceil(t0 / 60) * 60, k = 0; m <= t0 + span && k < 40; m += stp, k++) { const X = L + (m - t0) * sc; x.strokeStyle = PCOL.line; x.beginPath(); x.moveTo(X, 40); x.lineTo(X, H - 26); x.stroke(); x.fillStyle = PCOL.muted; x.textAlign = 'center'; x.fillText(m2hm(m).slice(0, 5), X, H - 14); }
         if (isFinite(te) && te <= t0 + span) { const X = L + (te - t0) * sc; x.strokeStyle = PCOL.warn; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(X, 40); x.lineTo(X, H - 26); x.stroke(); x.setLineDash([]); }

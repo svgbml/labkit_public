@@ -230,9 +230,10 @@ export default {
     key(e) {
       if (this.pair) { if (e.key === 'Escape') this.pairClose(); return; }
       if (e.key === 'Escape') this.close();
+      else if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;   /* typen in de notitie stuurt de stappen niet */
       else if (e.key === 'ArrowRight') this.go(1);
       else if (e.key === 'ArrowLeft') this.go(-1);
-      else if ((e.key === ' ' || e.key === 'Enter') && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) { e.preventDefault(); this.ok(); }
+      else if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.ok(); }
     }
   }
 };

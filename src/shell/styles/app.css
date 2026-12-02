@@ -77,6 +77,8 @@ button.ghost{border-color:transparent;background:transparent;padding:4px 6px;col
 button.ghost:hover{color:var(--bad);background:transparent}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .result{position:sticky;top:20px}
+/* in één kolom (.stack) schoof een plakkend resultaat over de panelen eronder */
+.stack>.result{position:static}
 .result .lbl{font-size:12.5px;color:var(--muted);font-weight:600}
 .big{font-size:26px;font-weight:600;line-height:1.25;margin:0 0 10px}
 .big small{font-size:15px;font-weight:400;color:var(--muted)}
