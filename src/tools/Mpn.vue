@@ -70,7 +70,7 @@ export default {
     /* de buizen per ingevulde rij; een buis aantikken verhoogt of verlaagt het aantal positieven */
     tubes() {
       return this.rows.map((r, i) => ({i, m: r[0], n: Math.round(num(r[1])), p: Math.max(0, Math.round(num(r[2])) || 0)}))
-        .filter(r => r.n > 0 && r.n <= 12 && num(r[0]) !== 0 && r.m !== '');
+        .filter(r => r.n > 0 && r.n <= 12 && num(r.m) !== 0 && r.m !== '');
     },
     per() { return this.t('per ' + this.u); },
     /* het rekenwerk van calc.mpn, ongewijzigd */

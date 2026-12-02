@@ -1,6 +1,7 @@
 /* Letterlijk overgenomen uit tools/nt/99_app.js (S269): een classic script dat als module in de bundel staat
    en zijn namen live op window zet, zodat de andere code ze als globale namen blijft lezen. */
 import {live} from '../../lib/global.js';
+import {lkNumIn} from '../../lib/bridge.js';
 
 /* ================= APP: QR-CODE, OPDRACHTPALET, DELEN, ONGEDAAN MAKEN, DOCX ================= */
 /* --- QR-code (ISO/IEC 18004, bytemodus, foutcorrectie L of M) --- */
@@ -159,8 +160,10 @@ $('#nav').addEventListener('keydown',e=>{ if(e.key!=='f'&&e.key!=='F') return; c
 navFavs();
 
 /* ================= FASE 2.2: DOORSTUREN NAAR EEN VERVOLGTOOL ================= */
-const bigNum=el=>{ if(!el) return NaN; const c=el.cloneNode(true); c.querySelectorAll('small,.chip').forEach(x=>x.remove()); const t=c.innerHTML.replace(/<sup>(.*?)<\/sup>/g,'e$1').replace(/<[^>]+>/g,'').replace(/−/g,'-').replace(/\s*×\s*10e/,'e').replace(/&[a-z]+;/g,''); const m=t.match(/-?[\d.]+(?:,\d+)?(?:e-?\d+)?/); if(!m) return NaN; return Number(m[0].replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); };
-const setV=(id,v)=>{ const el=$('#'+id); if(!el) return; el.value=typeof v==='number'?String(Number(v.toPrecision(5))).replace('.',','):v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
+const bigNum=el=>{ if(!el) return NaN; const c=el.cloneNode(true); c.querySelectorAll('small,.chip').forEach(x=>x.remove()); const t=c.innerHTML.replace(/<sup>(.*?)<\/sup>/g,'e$1').replace(/<[^>]+>/g,'').replace(/−/g,'-').replace(/\s*×\s*10e/,'e').replace(/&[a-z]+;/g,''); /* in het Engels staat het getal als 1,234.56 (lkNumIn): komma is duizendtal, punt decimaal */
+  if(LANG==='en'){ const m=t.match(/-?[\d,]+(?:\.\d+)?(?:e-?\d+)?/); return m?Number(m[0].replace(/,/g,'')):NaN; }
+  const m=t.match(/-?[\d.]+(?:,\d+)?(?:e-?\d+)?/); if(!m) return NaN; return Number(m[0].replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); };
+const setV=(id,v)=>{ const el=$('#'+id); if(!el) return; el.value=typeof v==='number'?lkNumIn(String(Number(v.toPrecision(5))).replace('.',',')):v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
 const addRow=(tbl,row,tool)=>{ if(tool) lkEnsureTool(tool); const tb=$('#'+tbl+' tbody'), def=TBLDEF[tbl]; if(!tb||!def) return;
   /* een tabel die Vue rendert geeft een push() mee: innerHTML erbij zetten zou Vue bij de
      volgende render terugdraaien */
@@ -180,10 +183,11 @@ const SEND={
 };
 function sendBar(tool){ const S=SEND[tool], out=$(S.out); if(!out||out.querySelector('.lk-send')) return; const v=S.get(); if(!(v>0)) return; out.insertAdjacentHTML('beforeend',`<div class="lk-send"><span>Stuur door naar</span>${S.to.map((t,i)=>`<button type="button" data-send="${tool}:${i}">${t[0]}</button>`).join('')}</div>`); }
 Object.keys(SEND).forEach(tool=>{ const f=calc[tool]; calc[tool]=function(e){ const r=f.call(this,e); try{ sendBar(tool); }catch(err){} return r; }; });
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-send]'); if(b){ const [tool,i]=b.dataset.send.split(':'), S=SEND[tool], t=S.to[+i], v=S.get(); if(!(v>0)) return; const msg=t[2](v); location.hash='#'+t[1]; alertBox(msg); return; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-send]'); if(b){ const [tool,i]=b.dataset.send.split(':'), S=SEND[tool], t=S.to[+i], v=S.get(); if(!(v>0)) return; lkEnsureTool(t[1]); /* de doeltool eerst opzetten, anders bestaan zijn velden nog niet */ const msg=t[2](v); location.hash='#'+t[1]; alertBox(msg); return; }
   const c=e.target.closest('[data-send-curve]'); if(!c) return; const unit=$('#s-unit').value, f=unit==='µg/mL'||unit==='ng/µL'?1e-3:unit==='mg/mL'||unit==='µg/µL'||unit==='g/L'?1:NaN;
   const R=$$('#s-unk tbody tr').map(tr=>{ const cells=[...tr.cells], nm=(tr.querySelector('input.txt')||tr.querySelector('input')||{}).value||'', last=cells.filter(td=>!td.querySelector('input,button,select')&&/\d/.test(td.textContent)).pop(); return [nm,last?bigNum(last):NaN]; }).filter(r=>r[0]&&r[1]>0);
   if(!R.length){ alertBox('Geen berekende monsterconcentraties om door te sturen.'); return; }
+  lkEnsureTool(c.dataset.sendCurve==='sds'?'sds':'wb');   /* TBLDEF van de doeltabel bestaat pas na het opzetten */
   if(c.dataset.sendCurve==='sds'){ if(!isFinite(f)){ alertBox(`SDS-PAGE rekent in µg/µL; de eenheid ${unit} is niet om te rekenen.`); return; } TBLDEF['ss-tbl'].set(R.map(r=>[r[0],Number((r[1]*f).toPrecision(4))])); /* Vue-tabel: set() zet de rijen */ location.hash='#sds'; alertBox(`${R.length} monsters doorgestuurd (in µg/µL).`); }
   else { TBLDEF['wb-tbl'].set(R.map(r=>[r[0],NaN,NaN,'0'])); /* Vue-tabel: set() zet de rijen */ location.hash='#wb'; alertBox(`${R.length} monsternamen doorgestuurd; vul de bandintensiteiten in.`); } });
 
@@ -204,11 +208,13 @@ function pipScan(tool){ const sec=$('#t-'+tool); if(!sec) return; sec.querySelec
 ['pcr','ligatie','sds','cdna','oligo'].forEach(tool=>{ const f=calc[tool]; if(!f) return; calc[tool]=function(e){ const r=f.call(this,e); try{ pipScan(tool); }catch(err){} return r; }; });
 
 /* ================= FASE 2.6: GRAFIEK VOOR VERSLAG (WIT, 300 DPI) ================= */
+/* de echte devicePixelRatio terugzetten: delete zou hem van window weghalen (dan undefined, alles 1x) */
+const dprBack=d=>{ if(d) Object.defineProperty(window,'devicePixelRatio',d); else delete window.devicePixelRatio; };
 function pngDpi(u8,dpi){ const ppm=Math.round(dpi/0.0254), d=new Uint8Array(21), dv=new DataView(d.buffer); dv.setUint32(0,9); d.set([0x70,0x48,0x59,0x73],4); dv.setUint32(8,ppm); dv.setUint32(12,ppm); d[16]=1; dv.setUint32(17,crc32(d.subarray(4,17))); const out=new Uint8Array(u8.length+21); out.set(u8.subarray(0,33)); out.set(d,33); out.set(u8.subarray(33),54); return out; }
 /* poster (S88): zelfde route, maar tijdelijk stijl 'poster' (grote letters, dikke lijnen) en 6x resolutie */
 function reportPng(cv,noTitle,poster){ const tool=(cv.closest('section.tool')||{dataset:{}}).dataset.tool, root=document.documentElement, th=root.getAttribute('data-theme'), S=poster?6:3, keyWas=chStyleKey; let img=null; if(poster) chStyleKey='poster';
   if(cv._p){ const c=document.createElement('canvas'); window.__noTitle=!!noTitle; try{ pRender(c,cv._p.W,cv._p.H,cv._p.draw,S); }finally{ window.__noTitle=false; } img=c; }
-  else { try{ root.removeAttribute('data-theme'); Object.defineProperty(window,'devicePixelRatio',{get:()=>S,configurable:true}); if(calc[tool]) calc[tool](); const c=document.createElement('canvas'); c.width=cv.width; c.height=cv.height; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(cv,0,0); img=c; } finally { delete window.devicePixelRatio; chStyleKey=keyWas; if(th) root.setAttribute('data-theme',th); try{ if(calc[tool]) calc[tool](); }catch(e){} } }
+  else { const dprD=Object.getOwnPropertyDescriptor(window,'devicePixelRatio'); try{ root.removeAttribute('data-theme'); Object.defineProperty(window,'devicePixelRatio',{get:()=>S,configurable:true}); if(calc[tool]) calc[tool](); const c=document.createElement('canvas'); c.width=cv.width; c.height=cv.height; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(cv,0,0); img=c; } finally { dprBack(dprD); chStyleKey=keyWas; if(th) root.setAttribute('data-theme',th); try{ if(calc[tool]) calc[tool](); }catch(e){} } }
   chStyleKey=keyWas;
   if(noTitle&&cv._p){ const cut=34*S, c2=document.createElement('canvas'); c2.width=img.width; c2.height=img.height-cut; c2.getContext('2d').drawImage(img,0,-cut); img=c2; }
   return new Promise(res=>img.toBlob(b=>b.arrayBuffer().then(ab=>res(new Blob([pngDpi(new Uint8Array(ab),300)],{type:'image/png'}))),'image/png')); }
@@ -221,8 +227,8 @@ function reportBtns(){ $$('main canvas').forEach(cv=>{ if(cv.id==='gf-cv') retur
 const SVGSKIP=['gf-cv','gf-vlcv','sg-cv','sg-ovcv','k-pcv','r-pcv','al-ovw','al-bg'];   /* al-ovw/al-bg: overzichtsstrook en achtergrond van de alignmentviewer, geen grafiek */
 function chartSvg(cv){ const tool=(cv.closest('section.tool')||{dataset:{}}).dataset.tool, root=document.documentElement, th=root.getAttribute('data-theme'), r=svgRec(0,0); let svg;
   if(cv._p){ r.textBaseline='middle'; cv._p.draw(r,cv._p.W,cv._p.H); svg=r.toSVG('#ffffff',cv._p.W,cv._p.H); }
-  else { try{ root.removeAttribute('data-theme'); Object.defineProperty(window,'devicePixelRatio',{get:()=>1,configurable:true}); cv.getContext=()=>r; if(calc[tool]) calc[tool](); svg=r.toSVG('#ffffff',cv.width,cv.height); }
-    finally{ delete cv.getContext; delete window.devicePixelRatio; if(th) root.setAttribute('data-theme',th); try{ if(calc[tool]) calc[tool](); }catch(e){} } }
+  else { const dprD=Object.getOwnPropertyDescriptor(window,'devicePixelRatio'); try{ root.removeAttribute('data-theme'); Object.defineProperty(window,'devicePixelRatio',{get:()=>1,configurable:true}); cv.getContext=()=>r; if(calc[tool]) calc[tool](); svg=r.toSVG('#ffffff',cv.width,cv.height); }
+    finally{ delete cv.getContext; dprBack(dprD); if(th) root.setAttribute('data-theme',th); try{ if(calc[tool]) calc[tool](); }catch(e){} } }
   if(!/<(path|text)\b/.test(svg)) throw new Error('lege tekening'); return svg; }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-xl-svg]'); if(!b) return; const cv=b.parentNode.previousElementSibling; if(!cv||cv.tagName!=='CANVAS') return;
   try{ saveBlob(`${(cv.closest('section.tool')||{dataset:{}}).dataset.tool||'grafiek'}.svg`,new Blob([chartSvg(cv)],{type:'image/svg+xml'})).catch(()=>{}); }

@@ -332,7 +332,7 @@ const PCOL={ink:'#1f2933',muted:'#5f6b7a',line:'#c9ced6',soft:'#eef0f3',acc:'#15
 function pRender(cv,W,H,draw,s){ s=s||window.devicePixelRatio||1; cv.width=Math.round(W*s); cv.height=Math.round(H*s); const x=cv.getContext('2d'); x.setTransform(s,0,0,s,0,0); x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.textBaseline='middle'; x.lineJoin='round'; x.lineCap='round'; draw(x,W,H); return x; }
 function pShow(cv,W,H,draw){ pRender(cv,W,H,draw); cv.style.width='100%'; cv.style.maxWidth=W+'px'; cv._p={W,H,draw}; }
 const PNGNAME={stb:'st-test',pv:'pv-title',pp:'pp-title',pg:'pg-title',w:'w-title',bs:'o-btitle',gp:'gp-title',pl:'pl-name',gpp:'gp-title',stn:'stn-title',xp:'xp-title'};
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-png]'); if(!b) return; const k=b.dataset.png, cv=$('#'+k+'-cv'); if(!cv||!cv._p) return; const c=document.createElement('canvas'); pRender(c,cv._p.W,cv._p.H,cv._p.draw,3); c.toBlob(bl=>{ if(bl) saveBlob(safeName($('#'+PNGNAME[k]).value||'schema')+'.png',bl).catch(()=>{}); },'image/png'); });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-png]'); if(!b) return; const k=b.dataset.png, cv=$('#'+k+'-cv'); if(!cv||!cv._p) return; const c=document.createElement('canvas'); pRender(c,cv._p.W,cv._p.H,cv._p.draw,3); c.toBlob(bl=>{ if(bl) saveBlob(safeName(($('#'+PNGNAME[k])||{}).value||'schema')+'.png',bl).catch(()=>{}); },'image/png'); });
 function pTitle(x,t,W){ if(!t) return 0; if(window.__noTitle) return 40; x.fillStyle=PCOL.ink; x.font='600 16px '+PFONT(); x.textAlign='left'; x.fillText(t,20,22); return 40; }
 function pNotes(pref,W){ const el=$('#'+pref+'-note'); const t=el?el.value:''; const maxc=Math.max(30,Math.floor((W-40)/6.6)); const out=[]; t.split('\n').forEach(par=>{ if(!par.trim()){ if(out.length) out.push(''); return; } let ln=''; par.split(/\s+/).forEach(w=>{ if((ln+' '+w).trim().length>maxc&&ln){ out.push(ln); ln=w; } else ln=(ln+' '+w).trim(); }); if(ln) out.push(ln); }); while(out.length&&out[out.length-1]==='') out.pop(); return out; }
 const pAuto=pref=>{ const el=$('#'+pref+'-auto'); return !el||el.checked; };
@@ -376,7 +376,7 @@ function ppRack(S,V,tot,u,mmOn,mmV){ const cv=$('#ppr-cv'); if(!cv||typeof pRack
 }
 /* ================= PCR-PROGRAMMA ================= */
 const PGDEF=[['Initiële denaturatie','95','2:00',false],['Denaturatie','95','0:30',true],['Annealing','54','0:30',true],['Extensie','72','1:00',true],['Eindextensie','72','5:00',false],['Bewaren','10','∞',false]];
-function pgSecs(t){ t=String(t).trim(); if(/^(∞|inf|oneindig|hold)$/i.test(t)) return Infinity; const m=t.match(/^(\d+):(\d{1,2})$/); if(m) return +m[1]*60+ +m[2]; const n=num(t.replace(/\s*(s|sec)$/i,'')); if(/min/i.test(t)) return num(t)*60; return n; }
+function pgSecs(t){ t=String(t).trim(); if(/^(∞|inf|oneindig|hold)$/i.test(t)) return Infinity; const m=t.match(/^(\d+):(\d{1,2})$/); if(m) return +m[1]*60+ +m[2]; const n=num(t.replace(/\s*(s|sec)$/i,'')); if(/min/i.test(t)) return num(t.replace(/\s*min[a-z.]*$/i,''))*60; return n; }
 function pgFmt(s,mode){ if(s===Infinity) return '∞'; if(!isFinite(s)) return '?'; if(mode==='txt') return s>=60?(s%60?`${Math.floor(s/60)} min ${s%60} s`:`${s/60} min`):`${s} s`; return `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`; }
 
 

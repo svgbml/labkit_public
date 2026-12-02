@@ -81,7 +81,7 @@ export default {
       const fits = pc.series.map(s => { const g = new Map(); pc.x.forEach((x, i) => { if (isFinite(x) && isFinite(s.y[i])) g.set(x, [...(g.get(x) || []), s.y[i]]); }); return {name: s.name, m: this.calcRows([...g].map(([x, ys]) => [x, ...ys]))}; });
       const ok = fits.filter(f => !f.m.err), sc = (typeof SERCOL !== 'undefined' && SERCOL) || ['#1558b0', '#c2410c', '#15803d', '#7c3aed'];
       const r = {names: fits.map(f => f.name), chart: ok.length > 0, ok, sc};
-      r.cols = [{h: t('Stof')}, {h: t('IC₅₀ / EC₅₀') + ' (' + this.cu + ')', num: true}, {h: t('95%-interval'), num: true}, {h: t('Hill-helling'), num: true}, {h: 'n', num: true}];
+      r.cols = [{h: t('Stof')}, {h: t('IC₅₀ / EC₅₀') + ' (' + esc(this.cu) + ')', num: true}, {h: t('95%-interval'), num: true}, {h: t('Hill-helling'), num: true}, {h: 'n', num: true}];
       r.rows = fits.map(f => f.m.err ? [ud(f.name), f.m.err[1], '', '', ''] : [ud(f.name), S(f.m.icn, 3), isFinite(f.m.lo) ? `${S(10 ** f.m.lo, 3)} – ${S(10 ** f.m.hi, 3)}` : '–', Fm(f.m.hill, 2), N(f.m.n)]);
       const a = fits[this.cA], b = fits[this.cB];
       if (fits.length > 1) {
@@ -105,7 +105,7 @@ export default {
       const t = this.t, cu = this.cu, pct = this.norm === 'pct';
       const R = rows.map(r => r.slice()).map(r => ({x: num(r[0]), y: r.slice(1).map(num).filter(isFinite)})).filter(r => isFinite(r.x) && r.y.length);
       const ctl = R.filter(r => r.x === 0).flatMap(r => r.y), c0 = ctl.length ? mean(ctl) : NaN;
-      if (pct && !isFinite(c0)) return {err: ['warn', t('Voor % van de controle is een rij met concentratie 0 nodig.')]};
+      if (pct && !(isFinite(c0) && c0 !== 0)) return {err: ['warn', t('Voor % van de controle is een rij met concentratie 0 nodig.')]};
       const tr = y => pct ? y / c0 * 100 : y, P = R.filter(r => r.x > 0).flatMap(r => r.y.map(y => [r.x, tr(y)]));
       if (new Set(P.map(p => p[0])).size < 4) return {err: ['info', t('Vul minstens vier concentraties groter dan 0 in.')]};
       const xs = P.map(p => Math.log10(p[0])), ys = P.map(p => p[1]), ymin = Math.min(...ys), ymax = Math.max(...ys), f = (lx, q) => q[0] + (q[1] - q[0]) / (1 + Math.pow(10, (lx - q[2]) * q[3]));

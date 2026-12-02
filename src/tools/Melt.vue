@@ -92,7 +92,7 @@ export default {
         const T = idx.map(i => D.x[i]), Fl = idx.map(i => s.y[i]);
         const {d, pk} = meltPeaks(T, Fl, k), main = pk[0];
         const extra = main ? pk.slice(1).filter(p => p.h >= thr * main.h) : [];
-        res.push({name: s.name, main, extra});
+        res.push({name: s.name, main, extra, col: SERCOL[j % SERCOL.length]});   /* legenda: kleur van de kolom, ook als er een kolom is overgeslagen */
         const col = SERCOL[j % SERCOL.length];
         ser.push({pts: T.map((t, i) => [t, d[i]]).filter(p => isFinite(p[1])), color: col, r: 2, name: s.name});
         dmax = Math.max(dmax, ...d.filter(isFinite));
@@ -109,7 +109,7 @@ export default {
     draw() {
       const cv = document.getElementById('ml-cv'), m = this.m; if (!cv || !m || !m.res) return;
       chart(cv, {xmin: m.xmin, xmax: m.xmax, ymin: 0, ymax: m.dmax * 1.1, xlabel: 'temperatuur (°C)',
-        ylabel: '−dF/dT', series: m.ser, legend: m.res.map((r, j) => [r.name, SERCOL[j % SERCOL.length]])});
+        ylabel: '−dF/dT', series: m.ser, legend: m.res.map(r => [r.name, r.col])});
     }
   }
 };

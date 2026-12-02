@@ -88,7 +88,7 @@ export default {
     kvRows() {
       const t = this.t, {R, C, rows, groups} = this.pl;
       return [[t('Wells gebruikt'), t(rows.length + ' van ' + R * C)],
-        ...groups.map((g, i) => this.cnt[i] ? [t('Mastermix ' + uv(g.n)),
+        ...groups.map((g, i) => this.cnt[i] ? [t('Mastermix ' + uv(esc(g.n))),
           t(this.cnt[i] + ' reacties → maak voor ' + fmt(overage(this.cnt[i], this.ov, fnum(this.mar) || 0).mult, 1))] : null)
           .filter(Boolean)];
     }

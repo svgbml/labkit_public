@@ -628,7 +628,7 @@ export default {
       const ref = this.refSeq && !this.refBig ? this.refSeq : '';
       return {batch: this.batch, ref, assay: JSON.parse(JSON.stringify(this.assayEff)), o: {het: this.hN, win: this.winN, q: this.qN}};
     },
-    btCols() { const t = this.t; return [{h: t('Monster')}, {h: t('Identiek') + ' %', num: true}].concat(this.assayEff.snps.map(s => ({h: s.rs}))); },
+    btCols() { const t = this.t; return [{h: t('Monster')}, {h: t('Identiek') + ' %', num: true}].concat(this.assayEff.snps.map(s => ({h: esc(s.rs)}))); },
     btRows() { return genotypeRows(this.bsamples, this.assayEff).map(r => r.map((v, i) => i === 1 ? (v == null ? '–' : NL(v, 1)) : esc(String(v)))); },
     ovH() { return Math.max(60, this.batch.length * 52 + 8); },
     /* ---------- HIrisPlex-S genotypeblad (S164) ---------- */
@@ -1160,7 +1160,11 @@ export default {
     addSample(id, vals, notes) {
       this.hs.samples.push({id: id || this.t('Monster') + ' ' + (this.hs.samples.length + 1), vals: vals || {}, notes: notes || {}, res: {}});
     },
-    delSample(i) { this.hs.samples.splice(i, 1); },
+    delSample(i) {
+      this.hs.samples.splice(i, 1);
+      /* de keuze bij Uitkomsten blijft op hetzelfde monster, en nooit voorbij het einde */
+      if (this.rsIdx > i || this.rsIdx >= this.hs.samples.length) this.rsIdx = Math.max(0, this.rsIdx - 1);
+    },
     /* het blad van één monster uit de calls van de assay; een monster met dezelfde naam wordt vervangen */
     putSample(id, calls) {
       const {vals, notes} = autofill(calls), i = this.hs.samples.findIndex(x => x.id === id);
@@ -1177,7 +1181,7 @@ export default {
       const r = parseResultPaste(this.rsPaste);
       if (!Object.keys(r.res).length) { this.rsMsg = this.t('Er zijn ' + r.n + ' getallen gevonden; er horen er 14 te zijn, in de volgorde van de tabel.'); return; }
       this.rsMsg = ''; this.rsPaste = '';
-      this.hs.samples[this.rsIdx].res = r.res;
+      const x = this.hs.samples[this.rsIdx]; if (x) x.res = r.res;
     },
     /* een staafgrafiek per eigenschap voor het gekozen monster, in het rapport als losse figuren */
     paintRs() {

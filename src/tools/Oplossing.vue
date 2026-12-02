@@ -97,7 +97,7 @@ import {lkNumIn} from '../lib/bridge.js';
 const UNITS = ['M', 'mM', 'µM', '% w/v', 'g/L'];
 const QUICK = [{v: '50', u: 'mL'}, {v: '100', u: 'mL'}, {v: '250', u: 'mL'},
   {v: '500', u: 'mL'}, {v: '1', u: 'L'}, {v: '2', u: 'L'}];
-const dec = x => (isFinite(x) ? String(x).replace('.', ',') : '');
+const dec = x => (isFinite(x) ? lkNumIn(String(x).replace('.', ',')) : '');
 
 export default {
   name: 'Oplossing',

@@ -87,7 +87,7 @@ export default {
       m.chip = t(minRs > 2 ? 'voldoet' : minRs >= 1.5 ? 'basislijn, krap' : 'overlap');
       m.chipKind = minRs > 2 ? 'ok' : 'warn';
       m.cols = [{h: t('Piek')}, {h: tHtml('t<sub>R</sub>'), num: true}, {h: 'k', num: true}, {h: 'N', num: true}, {h: t('H (µm)'), num: true}, {h: 'T', num: true}, {h: 'α', num: true}, {h: tHtml('R<sub>s</sub>'), num: true}];
-      m.tRows = P.map(p => [ud(p.n), F(p.t, 2), F(p.k, 2), F(p.N, 0), F(p.H, 1), F(p.T, 2), p.a ? F(p.a, 3) : '–', p.Rs ? F(p.Rs, 2) : '–']);
+      m.tRows = P.map(p => [ud(p.n), F(p.t, 2), F(p.k, 2), F(p.N, 0), F(p.H, 1), F(p.T, 2), p.a ? F(p.a, 3) : '–', isFinite(p.Rs) ? F(p.Rs, 2) : '–']);
       m.tail = P.some(p => p.T > 2);
       m.lowK = P.some(p => p.k < 2 && p.k >= 0);
       m.lowN = P.some(p => p.N < 2000);

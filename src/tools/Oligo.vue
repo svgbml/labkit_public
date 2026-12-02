@@ -97,7 +97,7 @@ import {parseReport} from '../lib/oligoreport.js';
 import {parsePrimers, analyse, dimer, dimerBad, hairBad} from '../lib/primer.js';
 
 const F = (x, d) => lkNumIn(fmt(x, d));
-const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : String(x).replace('.', ','));
+const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : typeof x === 'number' ? lkNumIn(String(x).replace('.', ',')) : String(x).replace('.', ','));
 
 let seq = 0;
 const mk = (n, a) => ({k: ++seq, n, a});

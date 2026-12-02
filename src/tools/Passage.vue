@@ -49,7 +49,7 @@ import {lkNumIn} from '../lib/bridge.js';
 
 const F = (x, d) => lkNumIn(fmt(x, d));
 /* tijd als "2 d 12 u" */
-const dd = h => { const d = Math.floor(h / 24), hh = Math.round(h - d * 24); return d ? `${d} d ${hh} u` : `${hh} u`; };
+const dd = h => { h = Math.round(h); const d = Math.floor(h / 24), hh = h - d * 24;   /* eerst afronden: nooit '1 d 24 u' */ return d ? `${d} d ${hh} u` : `${hh} u`; };
 
 export default {
   name: 'Passage',

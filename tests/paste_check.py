@@ -47,7 +47,7 @@ with sync_playwright() as p:
     print('  massa:', out[:2])
     print('  input-events per cel:', seen)
     ck('twee rijen gevuld', len(rows) >= 2, len(rows))
-    ck('naam en molmassa geplakt', rows[0][0] == 'NaCl' and rows[0][1] == '58,44', rows[0][:3])
+    ck('naam en molmassa geplakt', rows[0][0] == 'NaCl' and rows[0][1] in ('58,44', '58.44'), rows[0][:3])   # in het Engels in Engelse notatie (lkNumIn)
     ck('tweede rij geplakt', rows[1][0] == 'KCl' and rows[1][1] == '74,55', rows[1][:3])
     ck('elke gevulde cel stuurde een input-event', len(seen) >= 6, seen)
     ck('massa opnieuw gerekend', out[0] not in ('', '–'), out[:2])
