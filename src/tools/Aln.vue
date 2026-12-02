@@ -182,12 +182,13 @@
     <template v-if="pimOpen">
       <lk-kv v-if="pair" :rows="pair" style="margin-top:12px"/>
       <lk-note v-if="m.names.length > PIMMAX" kind="warn">{{ t('Alleen de eerste ' + PIMMAX + ' sequenties staan in de matrix.') }}</lk-note>
-      <div class="aln-hmw" style="margin-top:12px"><table id="al-hm" class="aln-hm">
+      <lk-note v-if="pimBusy" kind="info">{{ t('De identiteitsmatrix wordt berekend…') }}</lk-note>
+      <div v-if="pim.length" class="aln-hmw" style="margin-top:12px"><table id="al-hm" class="aln-hm">
         <thead><tr><th></th><th v-for="(n, j) in pimNames" :key="j" :title="n">{{ j + 1 }}</th></tr></thead>
         <tbody><tr v-for="(n, i) in pimNames" :key="i"><th :title="n">{{ i + 1 }}: {{ n }}</th>
           <td v-for="(v, j) in pim[i]" :key="j" :style="{background: heat(v)}">{{ pc(v) }}</td></tr></tbody>
       </table></div>
-      <div class="row" style="margin-top:10px"><button type="button" id="al-pimx" @click="exportPim">{{ t('Matrix opslaan als .pim') }}</button></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="al-pimx" :disabled="!pim.length" @click="exportPim">{{ t('Matrix opslaan als .pim') }}</button></div>
     </template>
   </details>
   <!-- S182: de boom tekenen (rechthoekig of radiaal) met taklengtes en schaalstreep; SVG op het scherm, PNG via een canvas buiten de pagina -->
@@ -246,6 +247,21 @@
       </template>
     </template>
   </details>
+  <details id="al-msa-d" class="panel" style="margin-top:12px" @toggle="msaOpen = $event.target.open"><summary style="cursor:pointer;font-weight:600;font-size:14px">{{ t('Een paar korte sequenties uitlijnen') }}</summary>
+    <lk-note kind="info" style="margin-top:12px">{{ t('De eigen motor van LabKit lijnt hier een handvol korte sequenties uit (bijvoorbeeld tien van vijfhonderd letters): paarsgewijze afstanden, een gidsboom en profielen, zoals Clustal W in grote lijnen. Voor meer of langere sequenties, of als de uitkomst ertoe doet, is Clustal Omega bij EBI de juiste keuze; dit is daar geen vervanging voor.') }}</lk-note>
+    <div class="f" style="margin-top:8px"><label for="al-msa-in">{{ t('Sequenties (FASTA)') }}</label>
+      <textarea id="al-msa-in" class="mono" rows="6" v-model="msaIn" spellcheck="false" wrap="off"></textarea></div>
+    <p style="font-size:13px;color:var(--muted);margin:10px 0 0">{{ t('Scoring zoals bij twee sequenties: automatisch DNA of BLOSUM62, gat openen en verlengen met de standaardwaarden van EMBOSS.') }}</p>
+    <template v-if="msaOpen && msaIn.trim()">
+      <lk-note v-if="msaBusy" kind="info">{{ t('De sequenties worden uitgelijnd…') }}</lk-note>
+      <lk-note v-else-if="msa && msa.err" kind="warn">{{ t(msa.err) }}</lk-note>
+      <template v-else-if="msa && msa.seqs">
+        <lk-kv :rows="msaRows" style="margin-top:10px"/>
+        <pre id="al-msa-out" class="mono aln-pw">{{ msaText }}</pre>
+        <div class="row" style="margin-top:10px"><button type="button" id="al-msa-use" @click="msaUse">{{ t('Open als uitlijning') }}</button></div>
+      </template>
+    </template>
+  </details>
   <details v-if="m.format && m.names.length" id="al-cons-d" class="panel" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:14px">{{ t('Geconserveerde stukken') }}</summary>
     <div class="fields" style="margin-top:12px">
       <lk-field v-model="ct" :label="t('Conservering minstens')" for-id="al-ct" unit="%" inputmode="numeric"/>
@@ -298,6 +314,9 @@ import {alnFigure, figSvg, figPaint} from '../lib/alnfig.js';
 import {alnProjectWrite, alnProjectRead, PROJ_KEYS} from '../lib/alnproj.js';
 import {alnVariants, alnAddRead} from '../lib/alnvar.js';
 import {pairAlign, pairScore} from '../lib/pairwise.js';
+import {inWorker} from '../lib/inworker.js';
+import {progressiveAlign} from '../lib/progressive.js';
+import AlnWorker from '../workers/aln.worker.js?worker&inline';
 import {parseNewick, treeLeaves, treeLayout, treeSvg, treePaint, njTree, idDist, treeNewick, treeOrder} from '../lib/tree.js';
 
 /* S180: een read uit het Chromatogram (of Sequentie) komt als eigen rij in de uitlijning */
@@ -315,6 +334,20 @@ const PROJ_IDS = {txt: 'al-in', dnd: 'al-dnd', col: 'al-col', cbs: 'al-cbs', thr
   gap: 'al-gap', from: 'al-from', to: 'al-to', xf: 'al-xf', gm: 'al-gm', pa: 'al-pa', pb: 'al-pb', ct: 'al-ct', cl: 'al-cl',
   fgFrom: 'al-fg-from', fgTo: 'al-fg-to', fgPer: 'al-fg-per', fgTitle: 'al-fg-title', fgCons: 'al-fg-cons', vref: 'al-vref', rd: 'al-read', tmode: 'al-tmode', tsrc: 'al-tsrc', tdist: 'al-tdist'};
 const VARMAX = 500, NJMAX = 200, SIDEMAX = 5000, PWMAX = 4e6;  /* ... en cellen in de paarsgewijze matrix (twee keer 2000 letters) */  /* rijen in de variantentabel, sequenties in de NJ-boom, letters per rij naast de boom */  /* rijen in de variantentabel */
+/* S190: een identiteitsmatrix van meer dan zoveel lettervergelijkingen (rijen² / 2 × kolommen) gaat naar de worker;
+   60 × 5000 kolommen kost op de hoofddraad 400–800 ms. Kleiner blijft direct, dan staat de uitkomst er meteen. */
+const PIM_SYNC = 2e6;
+let W = null;
+const aw = () => W || (W = inWorker(() => new AlnWorker(), {parseAlignment, alnPim, progressiveAlign}));
+/* S185: FASTA (of één sequentie per regel) → [{name, seq}] */
+const msaItems = txt => {
+  const out = []; let cur = null;
+  for (const l of String(txt || '').split(/\r?\n/)) {
+    if (l.startsWith('>')) { cur = {name: l.slice(1).trim().split(/\s/)[0] || 'seq' + (out.length + 1), seq: ''}; out.push(cur); }
+    else if (l.trim()) { if (!cur) { out.push({name: 'seq' + (out.length + 1), seq: l.trim()}); } else cur.seq += l.trim(); }
+  }
+  return out;
+};
 const PIMMAX = 60;  /* sequenties in de matrix: 60 x 60 cellen is wat een scherm nog toont */
 const CH = 18, RH = 22, PH = 32, MAXNAME = 24; /* rijhoogte, hoogte van de liniaal en van de plot, naamkolom in tekens */
 
@@ -328,7 +361,7 @@ export default {
       tr: st['al-tr'] != null ? String(st['al-tr']) : '0', code: st['al-code'] != null ? String(st['al-code']) : '1',
       gap: st['al-gap'] != null ? String(st['al-gap']) : '', from: st['al-from'] != null ? String(st['al-from']) : '', to: st['al-to'] != null ? String(st['al-to']) : '',
       xf: st['al-xf'] != null ? String(st['al-xf']) : 'fasta', gm: st['al-gm'] != null ? String(st['al-gm']) : 'ign',
-      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
+      pa: st['al-pa'] != null ? String(st['al-pa']) : '0', pb: st['al-pb'] != null ? String(st['al-pb']) : '1', pimOpen: false, pimW: null, pimBusy: false, msaOpen: false, msa: null, msaBusy: false, msaIn: st['al-msa-in'] != null ? String(st['al-msa-in']) : '', projMsg: null, figOpen: false, fgFrom: st['al-fg-from'] != null ? String(st['al-fg-from']) : '', fgTo: st['al-fg-to'] != null ? String(st['al-fg-to']) : '', fgPer: st['al-fg-per'] != null ? String(st['al-fg-per']) : '60',
       fgTitle: st['al-fg-title'] != null ? String(st['al-fg-title']) : '', fgCons: st['al-fg-cons'] != null ? !!st['al-fg-cons'] : true, dnd: st['al-dnd'] != null ? String(st['al-dnd']) : '',
       pwOpen: false, pwA: st['al-pw-a'] != null ? String(st['al-pw-a']) : '', pwB: st['al-pw-b'] != null ? String(st['al-pw-b']) : '',
       pwMode: st['al-pw-mode'] != null ? String(st['al-pw-mode']) : 'global', pwMat: st['al-pw-mat'] != null ? String(st['al-pw-mat']) : 'auto',
@@ -441,8 +474,27 @@ export default {
     outFmts() { return ALN_OUT; },
     outText() { return alnWrite(this.m, this.xf in ALN_OUT ? this.xf : 'fasta'); },
     /* S178: identiteit van alle paren; alleen als het blok open staat */
+    msaJob() { return this.msaOpen ? this.msaIn : null; },
+    msaRows() {
+      const r = this.msa, t = this.t;
+      return [[t('Sequenties'), lkNumIn(r.seqs.length)], [t('Lengte van de uitlijning'), lkNumIn(r.seqs[0].length)],
+        [t('Scoring'), r.matrix === 'DNA' ? t('DNA (gelijk +5, verschil −4)') : r.matrix], [t('Gidsboom (UPGMA)'), '<span class="mono">' + esc(r.tree) + '</span>']];
+    },
+    /* blokken van 60 kolommen met de namen ervoor, zoals een Clustal-bestand */
+    msaText() {
+      const r = this.msa, w = Math.min(16, Math.max(4, ...r.names.map(n => n.length))), out = [];
+      for (let k = 0; k < r.seqs[0].length; k += 60) { r.names.forEach((n, i) => out.push((n.length > w ? n.slice(0, w) : n).padEnd(w) + ' ' + r.seqs[i].slice(k, k + 60))); out.push(''); }
+      return out.join('\n');
+    },
+    pimJob() { return [this.pimOpen, this.pimSeqs, this.gm]; },
     pimNames() { return this.m.names.slice(0, PIMMAX); },
-    pim() { return this.pimOpen ? alnPim({seqs: this.m.seqs.slice(0, PIMMAX)}, this.gm) : []; },
+    pimSeqs() { return this.m.seqs.slice(0, PIMMAX); },
+    pimBig() { const s = this.pimSeqs; return s.length * s.length / 2 * (s[0] || '').length > PIM_SYNC; },
+    pim() {
+      if (!this.pimOpen) return [];
+      if (!this.pimBig) return alnPim({seqs: this.pimSeqs}, this.gm);
+      const w = this.pimW; return w && w.seqs === this.pimSeqs && w.gm === this.gm ? w.m : [];
+    },
     pair() {
       const a = +this.pa, b = +this.pb, s = this.m.seqs, t = this.t;
       if (!(a >= 0 && a < s.length && b >= 0 && b < s.length)) return null;
@@ -555,6 +607,27 @@ export default {
   },
   beforeUnmount() { if (this.ro) this.ro.disconnect(); if (this.mo) this.mo.disconnect(); },
   watch: {
+    /* S185: altijd in de worker (twintig sequenties van tweeduizend letters zijn seconden rekenwerk); een antwoord op
+       een oudere invoer telt niet meer */
+    msaJob(txt) {
+      if (txt == null || !txt.trim()) { this.msa = null; this.msaBusy = false; return; }
+      this.msaBusy = true;
+      aw().call('progressiveAlign', [msaItems(txt)]).then(r => {
+        if (txt !== this.msaJob) return;
+        this.msa = Object.freeze(r); this.msaBusy = false;
+      }, e => { if (txt === this.msaJob) { this.msa = {err: String(e && e.message || e)}; this.msaBusy = false; } });
+    },
+    /* S190: een grote matrix in de worker; een antwoord op een oudere vraag telt niet meer */
+    pimJob: {handler() {
+      if (!this.pimOpen || !this.pimBig) { this.pimBusy = false; return; }
+      const seqs = this.pimSeqs, gm = this.gm, w = this.pimW;
+      if (w && w.seqs === seqs && w.gm === gm) return;
+      this.pimBusy = true;
+      aw().call('alnPim', [{seqs}, gm]).then(m => {
+        if (seqs !== this.pimSeqs || gm !== this.gm) return;
+        this.pimW = Object.freeze({seqs, gm, m}); this.pimBusy = false;   /* bevroren: Vue maakt er geen proxy van, dus seqs blijft dezelfde array */
+      }, () => { this.pimBusy = false; });
+    }, immediate: true},
     /* een nieuwe uitlijning begint linksboven */
     m() { const v = this.$refs.view; if (v) { v.scrollLeft = 0; v.scrollTop = 0; } this.sx = this.sy = 0; this.sel = null; this.hand = null; if (+this.ref >= this.m.names.length) this.ref = ''; },
     /* na de render: dan staat de klasse aln-cbs al op het venster */
@@ -565,6 +638,7 @@ export default {
     mot: {handler() { this.paint(); }, flush: 'post'}
   },
   methods: {
+    workerMode() { return W ? W.mode : 'none'; },
     measure() {
       const v = this.$refs.view, p = this.$refs.probe;
       if (!v || !v.clientWidth) return;
@@ -754,6 +828,7 @@ export default {
       cv.toBlob(bl => { if (bl) saveBlob('boom.png', bl).catch(() => {}); }, 'image/png');
     },
     treeSvgSave() { saveBlob('boom.svg', new Blob([treeSvg(this.treeL, {bg: '#fff'})], {type: 'image/svg+xml'})).catch(() => {}); },
+    msaUse() { const r = this.msa; this.txt = r.names.map((n, i) => '>' + n + '\n' + r.seqs[i]).join('\n') + '\n'; },
     pwUse() { const [A, B] = this.pwIn; this.txt = '>' + A.name + '\n' + this.pw.a + '\n>' + B.name + '\n' + this.pw.b + '\n'; },
     exportPim() { saveBlob('identiteit.pim', new Blob([pimWrite(this.pimNames, this.pim)], {type: 'text/plain'})).catch(() => {}); },
     /* een geconserveerd stuk (consensus, zonder gaten) als regel in de Primerkaart */

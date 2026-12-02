@@ -2,7 +2,7 @@
    Elke tool heeft een eigen host in de pagina (src/shell/sections/), bij de kop en de bronregel
    die gewone HTML blijven. calc[tool] blijft bestaan omdat de rest van de app dat aanroept na het
    delen van een link, ongedaan maken en bij het openen; een component rekent zelf opnieuw. */
-import {mountTool, mountLazy} from './lib/bridge.js';
+import {mountTool, mountLazy, lazyRun} from './lib/bridge.js';
 import Sigfig from './tools/Sigfig.vue';
 import Zprime from './tools/Zprime.vue';
 import Pipkeus from './tools/Pipkeus.vue';
@@ -124,331 +124,245 @@ export function start() {
   if (started) return;
   started = true;
 
-  mountTool('#sf-app', Sigfig);
-  calc.sigfig = () => {};
+  mountLazy('sigfig', '#sf-app', Sigfig);
 
-  const zp = mountTool('#zp-app', Zprime);
-  calc.zprime = () => { if (zp && zp.vm) zp.vm.draw(); };
+  mountLazy('zprime', '#zp-app', Zprime, undefined, vm => vm.draw());
 
-  mountTool('#pk-app', Pipkeus);
-  calc.pipkeus = () => {};
+  mountLazy('pipkeus', '#pk-app', Pipkeus);
 
-  mountTool('#dg-app', Digest);
-  mountTool('#pl-app', Plasmid);
-  calc.plasmid = () => {};
-  mountTool('#fig-app', Figuur);
-  calc.figuur = () => {};
-  mountTool('#al-app', Aln);
-  calc.aln = () => {};
+  mountLazy('digest', '#dg-app', Digest);
+  mountLazy('plasmid', '#pl-app', Plasmid);
+  mountLazy('figuur', '#fig-app', Figuur);
+  mountLazy('aln', '#al-app', Aln);
   mountLazy('sanger', '#sg-app', Sanger);   /* S163: pas opzetten bij het eerste openen */
-  calc.digest = () => {};
 
-  mountTool('#sq-app', Seq);
-  calc.seq = () => {};
+  mountLazy('seq', '#sq-app', Seq);
 
-  mountTool('#pa-app', Phadj);
-  calc.phadj = () => {};
+  mountLazy('phadj', '#pa-app', Phadj);
 
-  mountTool('#md-app', Medium);
-  calc.medium = () => {};
+  mountLazy('medium', '#md-app', Medium);
 
   /* Oplossing & buffer houdt de rijen van #o-tbl bij. web/index.html heeft die component nodig:
      loadRecipe() zet er een recept in, en TBLDEF['o-tbl'] zet er een opgeslagen tabel in terug of
      duwt er een rij uit het molmassa-gereedschap in. Daarom staat de instantie op window. */
-  const op = mountTool('#o-app', Oplossing);
-  if (op) window.__oplosVm = op.vm;
+  /* S127: pas bij het openen; calc.oplossing tekent daarna het stappenschema (bufImg) */
+  lazyRun('oplossing', () => { const op = mountTool('#o-app', Oplossing); if (op) window.__oplosVm = op.vm; return op; },
+    () => { try { bufImg(); } catch (e) {} });
 
   /* Buffercapaciteit tekent een curve, dus calc.bufcap() laat de component opnieuw tekenen;
      Oplosbaarheid heeft geen tekening en rekent zelf al opnieuw. */
-  const bc = mountTool('#bc-app', Bufcap);
-  calc.bufcap = () => { if (bc && bc.vm) bc.vm.draw(); };
+  mountLazy('bufcap', '#bc-app', Bufcap, undefined, vm => vm.draw());
 
-  mountTool('#ks-app', Ksp);
-  calc.ksp = () => {};
+  mountLazy('ksp', '#ks-app', Ksp);
 
-  mountTool('#d-app', Verdunning);
-  calc.verdunning = () => {};
+  mountLazy('verdunning', '#d-app', Verdunning);
 
-  mountTool('#os-app', Osmo);
-  calc.osmo = () => {};
+  mountLazy('osmo', '#os-app', Osmo);
 
   /* Verdunningsreeks & KVE: de tellingen staan in de globale reeksCounts (bewaard door tblSnap(),
      gezet door tests/validate.py), en buildReeks() in web/index.html laadt ze via deze instantie. */
-  const rk = mountTool('#r-app', Reeks);
-  if (rk) window.__reeksVm = rk.vm;
-  calc.reeks = () => {};
+  mountLazy('reeks', '#r-app', Reeks);
 
   /* Flowcytometrie: de antilichamentabel (fc-tbl) en de uitkomst zitten in de component. */
-  mountTool('#fc-app', Facs);
-  calc.facs = () => {};
+  mountLazy('facs', '#fc-app', Facs);
 
   /* Transfectie (Lipofectamine 3000): de velden en de uitkomst zitten in de component. */
-  mountTool('#trf-app', Transfect);
-  calc.transfect = () => {};
+  mountLazy('transfect', '#trf-app', Transfect);
 
   /* Antibiotica-gevoeligheid: beide tabellen (mi-tbl, mz-tbl) en de uitkomsten zitten in de component. */
-  mountTool('#mi-app', Mic);
-  calc.mic = () => {};
+  mountLazy('mic', '#mi-app', Mic);
 
   /* Groeicurve: de metingen (gc-tbl), de velden en de uitkomst zitten in de component. De tekening
      blijft met chart() gemaakt, dus calc.groei() laat de component opnieuw tekenen. */
-  const gr = mountTool('#g2-app', Groei);
-  calc.groei = () => { if (gr && gr.vm) gr.vm.draw(); };
+  mountLazy('groei', '#g2-app', Groei, undefined, vm => vm.draw());
 
-  mountTool('#cd-app', Cdna, {pip: 'cdna'});
-  calc.cdna = () => {};
+  mountLazy('cdna', '#cd-app', Cdna, {pip: 'cdna'});
 
-  const grd = mountTool('#gr-app', Gradient);
-  calc.gradient = () => { if (grd && grd.vm) grd.vm.draw(); };
+  mountLazy('gradient', '#gr-app', Gradient, undefined, vm => vm.draw());
 
   /* PCR-mastermix: de tabel heeft berekende kolommen en is dus geen lk-etable. TBLDEF['q-tbl'] in
      web/index.html zet, duwt en leest rijen via window.__pcrVm. calc.pcr() laat de buizenrek
      opnieuw tekenen (taal, thema). */
-  const pc = mountTool('#q-app', Pcr, {pip: 'pcr'});
-  if (pc) window.__pcrVm = pc.vm;
-  calc.pcr = () => { if (pc && pc.vm) pc.vm.draw(); };
+  mountLazy('pcr', '#q-app', Pcr, {pip: 'pcr'}, vm => vm.draw());
 
-  mountTool('#rq-app', Rnaq);
-  calc.rnaq = () => {};
+  mountLazy('rnaq', '#rq-app', Rnaq);
 
   /* qPCR-smeltcurve tekent −dF/dT met chart(); calc.melt() laat de tekening opnieuw maken
      (taal, thema). */
-  const ml = mountTool('#ml-app', Melt);
-  calc.melt = () => { if (ml && ml.vm) ml.vm.draw(); };
+  mountLazy('melt', '#ml-app', Melt, undefined, vm => vm.draw());
 
   /* SDS-PAGE monsters en Ligatie: pip houdt de pipetteergrens (pipScan) werkend na elke render.
      De monstertabel van SDS is een lk-etable (TBLDEF['ss-tbl'] met set/push/get/blank). */
-  mountTool('#ss-app', Sds, {pip: 'sds'});
-  calc.sds = () => {};
+  mountLazy('sds', '#ss-app', Sds, {pip: 'sds'});
 
-  mountTool('#l-app', Ligatie, {pip: 'ligatie'});
-  calc.ligatie = () => {};
+  mountLazy('ligatie', '#l-app', Ligatie, {pip: 'ligatie'});
 
   /* Western blot-normalisatie en Primers oplossen: beide tabellen hebben een eigen <table> met
      haken op TBLDEF in web/index.html (via window.__wbVm en window.__olVm). calc.wb() laat de
      grafiek opnieuw tekenen (taal, thema, verslag-PNG). Primers oplossen houdt de pipetteergrens
      (pipScan) via {pip: 'oligo'}. */
-  const wbm = mountTool('#wb-app', Wb);
-  if (wbm) window.__wbVm = wbm.vm;
-  calc.wb = () => { if (wbm && wbm.vm) wbm.vm.draw(); };
+  mountLazy('wb', '#wb-app', Wb, undefined, vm => vm.draw());
 
-  const olm = mountTool('#ol-app', Oligo, {pip: 'oligo'});
-  if (olm) window.__olVm = olm.vm;
-  calc.oligo = () => {};
+  mountLazy('oligo', '#ol-app', Oligo, {pip: 'oligo'});
   /* Titratiecurve tekent een curve, dus calc.titr() laat de component opnieuw tekenen. */
-  const ti = mountTool('#ti-app', Titr);
-  calc.titr = () => { if (ti && ti.vm) ti.vm.draw(); };
+  mountLazy('titr', '#ti-app', Titr, undefined, vm => vm.draw());
 
-  mountTool('#hh-app', Hh);
-  calc.hh = () => {};
+  mountLazy('hh', '#hh-app', Hh);
 
-  mountTool('#ed-app', Edta);
-  calc.edta = () => {};
+  mountLazy('edta', '#ed-app', Edta);
 
   /* Molmassa: parseFormula() en ATOM blijven in web/index.html; de component roept ze aan. */
-  mountTool('#mm-app', Molm);
-  calc.molm = () => {};
+  mountLazy('molm', '#mm-app', Molm);
 
-  mountTool('#kj-app', Kjel);
-  calc.kjel = () => {};
+  mountLazy('kjel', '#kj-app', Kjel);
 
-  mountTool('#un-app', Units);
-  calc.units = () => {};
+  mountLazy('units', '#un-app', Units);
 
   /* Enzymkinetiek tekent een grafiek, dus calc.enzym() laat de component opnieuw tekenen. mmFit()
      blijft in web/index.html. De tabel #k-tbl is een <lk-etable> en zet zelf TBLDEF['k-tbl']. */
-  const en = mountTool('#en-app', Enzym);
-  calc.enzym = () => { if (en && en.vm) en.vm.draw(); };
+  mountLazy('enzym', '#en-app', Enzym, undefined, vm => vm.draw());
 
   /* Standaardcurve tekent een grafiek, dus calc.curve() laat de component opnieuw tekenen. fitCurve()
      blijft in web/index.html. De tabellen #s-std en #s-unk zijn <lk-etable> met berekende kolommen. */
-  const cu = mountTool('#cu-app', Curve);
-  calc.curve = () => { if (cu && cu.vm) cu.vm.draw(); };
+  mountLazy('curve', '#cu-app', Curve, undefined, vm => vm.draw());
 
   /* ELISA tekent een curve op een canvas, dus calc.elisa() laat de component opnieuw tekenen. */
-  const el = mountTool('#el-app', Elisa);
-  calc.elisa = () => { if (el && el.vm) el.vm.draw(); };
+  mountLazy('elisa', '#el-app', Elisa, undefined, vm => vm.draw());
 
   /* Interne standaard tekent een kalibratielijn, dus calc.istd() laat de component opnieuw tekenen. */
-  const is_ = mountTool('#isd-app', Istd);
-  calc.istd = () => { if (is_ && is_.vm) is_.vm.draw(); };
+  mountLazy('istd', '#isd-app', Istd, undefined, vm => vm.draw());
 
   /* Eiwitzuivering tekent een grafiek op een canvas, dus calc.purif() laat de component opnieuw tekenen. */
-  const pf = mountTool('#pf-app', Purif);
-  calc.purif = () => { if (pf && pf.vm) pf.vm.draw(); };
+  mountLazy('purif', '#pf-app', Purif, undefined, vm => vm.draw());
 
   /* Chromatografie tekent een chromatogram op een canvas, dus calc.chrom() laat de component opnieuw tekenen. */
-  const chr = mountTool('#chr-app', Chrom);
-  calc.chrom = () => { if (chr && chr.vm) chr.vm.draw(); };
+  mountLazy('chrom', '#chr-app', Chrom, undefined, vm => vm.draw());
 
   /* Spectrofotometrie rekent in de component zelf; calc.spec() hoeft niets te doen. */
-  mountTool('#sp-app', Spec);
-  calc.spec = () => {};
+  mountLazy('spec', '#sp-app', Spec);
 
   /* Dosis-respons tekent een fit op een canvas, dus calc.ic50() laat de component opnieuw tekenen. */
-  const ic = mountTool('#ic-app', Ic50);
-  calc.ic50 = () => { if (ic && ic.vm) ic.vm.draw(); };
+  mountLazy('ic50', '#ic-app', Ic50, undefined, vm => vm.draw());
   /* Telkamer: de vakken van k-sq hangen van de kamer af; de component zet window.__telkamerVm
      zodat kSq() in web/index.html hem direct kan laten tekenen. */
-  mountTool('#k-app', Telkamer);
-  calc.telkamer = () => {};
+  mountLazy('telkamer', '#k-app', Telkamer);
 
-  mountTool('#ps-app', Passage);
-  calc.passage = () => {};
+  mountLazy('passage', '#ps-app', Passage);
 
-  mountTool('#ds-app', Desinf);
-  calc.desinf = () => {};
+  mountLazy('desinf', '#ds-app', Desinf);
 
   /* Sterilisatie tekent een overlevingscurve, dus calc.steril() laat de component opnieuw tekenen. */
-  const st = mountTool('#ste-app', Steril);
-  calc.steril = () => { if (st && st.vm) st.vm.draw(); };
+  mountLazy('steril', '#ste-app', Steril, undefined, vm => vm.draw());
 
   /* Groeicurves vergelijken tekent een grafiek, dus calc.gcomp() laat de component opnieuw tekenen. */
-  const gc = mountTool('#gm-app', Gcomp);
-  calc.gcomp = () => { if (gc && gc.vm) gc.vm.draw(); };
+  mountLazy('gcomp', '#gm-app', Gcomp, undefined, vm => vm.draw());
 
-  mountTool('#vb-app', Viab);
-  calc.viab = () => {};
+  mountLazy('viab', '#vb-app', Viab);
 
-  mountTool('#sd-app', Seed);
-  calc.seed = () => {};
+  mountLazy('seed', '#sd-app', Seed);
 
-  mountTool('#mp-app', Mpn);
-  calc.mpn = () => {};
+  mountLazy('mpn', '#mp-app', Mpn);
 
-  mountTool('#io-app', Inoc);
-  calc.inoc = () => {};
+  mountLazy('inoc', '#io-app', Inoc);
 
-  mountTool('#mc-app', Micro);
-  calc.micro = () => {};
+  mountLazy('micro', '#mc-app', Micro);
 
   /* Teller: de stand zit in de component. calc.teller() deed vroeger een nieuwe render, en die
      haalde de markering van het laatst getelde vak weg; dat doet hij nog steeds. */
-  const tl = mountTool('#c-app', Teller);
-  calc.teller = () => { if (tl && tl.vm) tl.vm.flash = -1; };
-  mountTool('#tf-app', Transf);
-  calc.transf = () => {};
+  mountLazy('teller', '#c-app', Teller, undefined, vm => { vm.flash = -1; });
+  mountLazy('transf', '#tf-app', Transf);
 
   /* PCR-cyclus tekent het programma op een canvas, dus calc.pcrcyclus() laat de component opnieuw
      tekenen. De annealingtemperatuur staat op window.__pcrcVm.taAuto voor de knop in het
      PCR-programma (#pg-from). */
-  const yc = mountTool('#y-app', Pcrcyclus);
-  calc.pcrcyclus = () => { if (yc && yc.vm) yc.vm.draw(); };
+  mountLazy('pcrcyclus', '#y-app', Pcrcyclus, undefined, vm => vm.draw());
 
   /* DNA-kwantificatie, met de forensische qPCR-kwantificatie (fq-*) als vierde paneel. */
-  mountTool('#dna-app', Dna);
-  calc.dna = () => {};
+  mountLazy('dna', '#dna-app', Dna);
 
   /* Agarosegel & bandgrootte tekent de standaardcurve, dus calc.gel() laat de component opnieuw
      tekenen. LADDERS, LEX en GELR blijven globals in web/index.html (Gelplanner en Gelfoto). */
-  const gl = mountTool('#g-app', Gel);
-  calc.gel = () => { if (gl && gl.vm) gl.vm.draw(); };
+  mountLazy('gel', '#g-app', Gel, undefined, vm => vm.draw());
 
   /* qPCR-plaatindeling: de plaatontwerper (#qp2-pld) is een DOM-widget buiten de Vue-boom en meldt
      wijzigingen via window.__qpVm.onPlate(); calc.qplate() laat de tekening opnieuw maken. */
-  const qp = mountTool('#qp-app', Qplate);
-  if (qp) window.__qpVm = qp.vm;
-  calc.qplate = () => { if (qp && qp.vm) qp.vm.reflow(); };
+  /* S130: reflow() bouwt de hele plaatontwerper opnieuw; dat hoort bij openen, delen en ongedaan maken (calc.qplate()
+     zonder event). Bij typen in de tool (het invoerevent) regenereert de component zelf al: 5 → 2 lay-outs per toets */
+  mountLazy('qplate', '#qp-app', Qplate, undefined, (vm, e) => { if (!e || !e.type) vm.reflow(); });
 
   /* qPCR-analyse (ΔΔCt) tekent de staafgrafiek op een canvas, dus calc.qpcr() laat de component
      opnieuw tekenen. De Ct-tabel (qp-tbl) is een lk-etable die zelf op TBLDEF/ADDBTN staat. */
-  const qc = mountTool('#qpc-app', Qpcr);
-  if (qc) window.__qpcrVm = qc.vm;
-  calc.qpcr = () => { if (qc && qc.vm) qc.vm.draw(); };
+  mountLazy('qpcr', '#qpc-app', Qpcr, undefined, vm => vm.draw());
   /* Bloedalcohol tekent een curve; de component tekent zelf opnieuw na elke render. */
-  const wd = mountTool('#wd-app', Widmark);
-  calc.widmark = () => { if (wd && wd.vm) wd.vm.draw(); };
+  mountLazy('widmark', '#wd-app', Widmark, undefined, vm => vm.draw());
 
-  mountTool('#mx-app', Mix);
-  calc.mix = () => {};
+  mountLazy('mix', '#mx-app', Mix);
 
   /* Entomologie tekent de opgebouwde graaddagen; de component tekent zelf opnieuw na elke render. */
-  const ent = mountTool('#ent-app', Ento);
-  calc.ento = () => { if (ent && ent.vm) ent.vm.draw(); };
+  mountLazy('ento', '#ent-app', Ento, undefined, vm => vm.draw());
 
   /* Lichaamslengte tekent de intervallen per bot; de component tekent zelf opnieuw na elke render. */
-  const sl = mountTool('#sl-app', Stature);
-  calc.stature = () => { if (sl && sl.vm) sl.vm.draw(); };
+  mountLazy('stature', '#sl-app', Stature, undefined, vm => vm.draw());
 
   /* Glasvergelijking tekent de metingen tegen het interval; de component tekent zelf opnieuw na elke render. */
-  const gls = mountTool('#gl-app', Glass);
-  calc.glass = () => { if (gls && gls.vm) gls.vm.draw(); };
-  mountTool('#sc-app', Strchk);
-  calc.strchk = () => {};
+  mountLazy('glass', '#gl-app', Glass, undefined, vm => vm.draw());
+  mountLazy('strchk', '#sc-app', Strchk);
 
   /* Bloedvlekpatronen tekent op een canvas; calc.bpa() laat de component opnieuw tekenen */
-  const bp = mountTool('#bp-app', Bpa);
-  calc.bpa = () => { if (bp && bp.vm) bp.vm.draw(); };
+  mountLazy('bpa', '#bp-app', Bpa, undefined, vm => vm.draw());
 
-  const pm = mountTool('#pm-app', Pmi);
-  calc.pmi = () => { if (pm && pm.vm) pm.vm.draw(); };
+  mountLazy('pmi', '#pm-app', Pmi, undefined, vm => vm.draw());
 
-  mountTool('#kn-app', Kin);
-  calc.kin = () => {};
+  mountLazy('kin', '#kn-app', Kin);
 
-  mountTool('#hw-app', Hwe);
-  calc.hwe = () => {};
+  mountLazy('hwe', '#hw-app', Hwe);
 
   /* Forensische matchkans zet zelf TBLDEF['rm-tbl']: die tabel heeft een uitkomstkolom en is
      daarom geen lk-etable */
-  mountTool('#rm-app', Rmp);
-  calc.rmp = () => {};
+  mountLazy('rmp', '#rm-app', Rmp);
 
-  mountTool('#ys-app', Ystr);
-  calc.ystr = () => {};
+  mountLazy('ystr', '#ys-app', Ystr);
   /* Overlevingscurve tekent een curve, dus calc.km() laat de component opnieuw tekenen. */
-  const km = mountTool('#km-app', Km);
-  calc.km = () => { if (km && km.vm) km.vm.draw(); };
+  mountLazy('km', '#km-app', Km, undefined, vm => vm.draw());
 
   /* ROC-curve en Bland-Altman tekenen ook een grafiek, dus calc.roc() en calc.bland() laten de
      component opnieuw tekenen. */
-  const roc = mountTool('#ro-app', Roc);
-  calc.roc = () => { if (roc && roc.vm) roc.vm.draw(); };
+  mountLazy('roc', '#ro-app', Roc, undefined, vm => vm.draw());
 
-  const bland = mountTool('#ba-app', Bland);
-  calc.bland = () => { if (bland && bland.vm) bland.vm.draw(); };
+  mountLazy('bland', '#ba-app', Bland, undefined, vm => vm.draw());
 
   /* Westgard / Levey-Jennings tekent een kaart, dus calc.westgard() laat de component opnieuw tekenen. */
-  const westgard = mountTool('#wg-app', Westgard);
-  calc.westgard = () => { if (westgard && westgard.vm) westgard.vm.draw(); };
+  mountLazy('westgard', '#wg-app', Westgard, undefined, vm => vm.draw());
 
   /* Methodevalidatie tekent de kalibratielijn, dus calc.mval() laat de component opnieuw tekenen. */
-  const mval = mountTool('#mv-app', Mval);
-  calc.mval = () => { if (mval && mval.vm) mval.vm.draw(); };
+  mountLazy('mval', '#mv-app', Mval, undefined, vm => vm.draw());
 
   /* Meetonzekerheid tekent balken, dus calc.munc() laat de component opnieuw tekenen;
      Pipetkalibratie heeft geen tekening en rekent zelf al opnieuw. */
-  const munc = mountTool('#mu-app', Munc);
-  calc.munc = () => { if (munc && munc.vm) munc.vm.draw(); };
+  mountLazy('munc', '#mu-app', Munc, undefined, vm => vm.draw());
 
-  mountTool('#pc-app', Pipcal);
-  calc.pipcal = () => {};
+  mountLazy('pipcal', '#pc-app', Pipcal);
   /* Pipetteerschema tekent op #pp-cv (en het buizenrek op #ppr-cv) met de bestaande tekenfuncties;
      calc.ppip() laat de component rekenen en tekenen, want de invoer-events van de pagina, het
      terugzetten van een sessie en het exporteren van de tekening roepen dat aan. */
-  const pp = mountTool('#pp-app', Pipetteer);
-  calc.ppip = () => { if (pp && pp.vm) pp.vm.draw(); };
+  mountLazy('ppip', '#pp-app', Pipetteer, undefined, vm => vm.draw());
 
   /* PCR-programma tekent op #pg-cv met de bestaande tekenfuncties; calc.pprog() laat de component
      opnieuw tekenen. "Neem over uit PCR-cyclus" (#pg-from) leest window.__pcrcVm.taAuto van PCR-cyclus. */
-  const pg = mountTool('#pg-app', PcrProgramma);
-  calc.pprog = () => { if (pg && pg.vm) pg.vm.draw(); };
+  mountLazy('pprog', '#pg-app', PcrProgramma, undefined, vm => vm.draw());
 
   /* Verdunningsschema tekent op #pv-cv met de bestaande tekenfuncties; calc.pverd() laat de
      component opnieuw tekenen (de invoer-events van de pagina en het exporteren roepen dat aan). */
-  const pv = mountTool('#pv-app', Verdunningsschema);
-  calc.pverd = () => { if (pv && pv.vm) pv.vm.draw(); };
+  mountLazy('pverd', '#pv-app', Verdunningsschema, undefined, vm => vm.draw());
 
   /* Kleuringsschema tekent op #stn-cv met de bestaande tekenfuncties; calc.stain() laat de
      component opnieuw tekenen (de invoer-events van de pagina en het exporteren roepen dat aan). */
-  const stn = mountTool('#stn-app', Kleuringsschema);
-  calc.stain = () => { if (stn && stn.vm) stn.vm.draw(); };
+  mountLazy('stain', '#stn-app', Kleuringsschema, undefined, vm => vm.draw());
 
   /* Experimentplanner tekent op #xp-cv met de bestaande tekenfuncties; calc.plan() laat de
      component opnieuw tekenen. "Wachtstappen als timers" (#xp-tim) en het agendabestand (#xp-ics)
      zitten in de component. */
-  const xp = mountTool('#xp-app', Planner);
-  calc.plan = () => { if (xp && xp.vm) xp.vm.draw(); };
+  mountLazy('plan', '#xp-app', Planner, undefined, vm => vm.draw());
 
   /* Rapport / labjournaal: de bediening en de melding staan in de component; rpSection, rpDoc en
      rpPrint blijven globaal in tools/nt/62_report.js omdat ook "Afdrukken" bij elke tool ze
@@ -458,8 +372,7 @@ export function start() {
 
   /* Centrifuge: de twee velden zijn elkaars uitkomst (rpm of × g, het laatst bewerkte veld telt);
      de component houdt dat zelf bij, dus calc.centrifuge() hoeft niets meer. */
-  mountTool('#z-app', Centrifuge);
-  calc.centrifuge = () => {};
+  mountLazy('centrifuge', '#z-app', Centrifuge);
 
   /* Timers: de timers zelf (lijst, tikken, piepen, bewaren, addTimer, tmAct) blijven in
      web/index.html, want ze lopen door in andere tools en de Experimentplanner voegt er toe. De
@@ -470,16 +383,14 @@ export function start() {
   /* Plaatindeling: de bediening zit in de component; de gedeelde plaatontwerper (#w-pld) en de
      tekening (#w-cv) komen uit src/engines/plate.js en worden in mounted() gebouwd.
      calc.plaat() (= plateImg()) staat in src/engines/plate.js. */
-  mountTool('#w-app', Plaatindeling);
+  { const plateCalc = calc.plaat; lazyRun('plaat', () => mountTool('#w-app', Plaatindeling), (m, e) => plateCalc(e)); }
   /* Statistiek tekent bij de ANOVA staafjes, dus calc.stat() laat de component opnieuw tekenen;
      de rest van de uitkomst volgt uit de velden en rekent zichzelf opnieuw. */
-  const sta = mountTool('#st-app', Stat);
-  calc.stat = () => { if (sta && sta.vm) sta.vm.draw(); };
+  mountLazy('stat', '#st-app', Stat, undefined, vm => vm.draw());
 
   /* De Gelplanner tekent twee gels; calc.gplan() laat de component opnieuw tekenen en daarmee
      ook de verwachte gel, de receptkaart en de looptijd uit tools/nt/48_gplan.js. */
-  const gp = mountTool('#gp-app', Gelplan);
-  calc.gplan = () => { if (gp && gp.vm) gp.vm.draw(); };
+  mountLazy('gplan', '#gp-app', Gelplan, undefined, vm => vm.draw());
   /* De gelfoto-editor gaat in stukken om: de velden en de uitkomsten eerst (S225), de
      laanbewerking en de ladderlabels daarna (S226). Het beeldwerk (gfProc, gfRender, de
      detectie en het slepen) blijft in web/index.html, want dat rekent met canvassen en staat
@@ -489,21 +400,27 @@ export function start() {
      de panelen en de bronregel blijven gewone HTML. window.__gfRefresh laat de motor ze alle
      bijwerken: gf is geen reactief object, dus Vue ziet een verandering erin niet zelf. */
   window.__gfRefresh = gfRefresh;
-  mountTool('#gf-app-guide', GfGuide);
-  mountTool('#gf-app-hist', GfHistory);
-  mountTool('#gf-app-img', GfImage);
-  mountTool('#gf-app-lib', GfLibrary);
-  mountTool('#gf-app-dist', GfDist);
-  mountTool('#gf-app-lanes', GfLanes);
-  mountTool('#gf-app-annot', GfAnnot);
-  mountTool('#gf-app-lad', GfLadder);
-  mountTool('#gf-app-virt', GfVirtual);
-  mountTool('#gf-app-dens', GfDens);
-  mountTool('#gf-app-bands', GfBands);
-  mountTool('#gf-app-marks', GfMarks);
-  mountTool('#gf-app-res', GfResult);
-  mountTool('#gf-app-fmt', GfFormat);
-  mountTool('#gf-app-link', GfLink);
+  /* S127: de editor en zijn demo-gel (gfDemo, het grootste geheugenpiek bij het opstarten) pas
+     bij het eerste openen, of als iets een gel in de editor laadt (gfLoadCanvas) */
+  const gfCalc = calc.gelfoto;
+  lazyRun('gelfoto', () => {
+    mountTool('#gf-app-guide', GfGuide);
+    mountTool('#gf-app-hist', GfHistory);
+    mountTool('#gf-app-img', GfImage);
+    mountTool('#gf-app-lib', GfLibrary);
+    mountTool('#gf-app-dist', GfDist);
+    mountTool('#gf-app-lanes', GfLanes);
+    mountTool('#gf-app-annot', GfAnnot);
+    mountTool('#gf-app-lad', GfLadder);
+    mountTool('#gf-app-virt', GfVirtual);
+    mountTool('#gf-app-dens', GfDens);
+    mountTool('#gf-app-bands', GfBands);
+    mountTool('#gf-app-marks', GfMarks);
+    mountTool('#gf-app-res', GfResult);
+    mountTool('#gf-app-fmt', GfFormat);
+    mountTool('#gf-app-link', GfLink);
+    gfDemo();
+  }, (m, e) => gfCalc(e));
   /* calc.gelfoto blijft gfUpdate() in index.html: dat leest de velden en tekent opnieuw. */
 
   /* De app-schil (S263). De startpagina leest de navigatie, de fase, de favorieten en de werkstroom

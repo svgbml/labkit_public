@@ -16,7 +16,7 @@ URL = (ROOT / 'web' / 'index.html').as_uri()
 
 HELPERS = r"""
 window.__set=(id,v)=>{ const el=document.getElementById(id); if(el.type==='checkbox'){ el.checked=!!v; } else el.value=String(v); el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
-window.__go=t=>{ location.hash=t; };
+window.__go=t=>{ location.hash=t; try{ lkEnsureTool(t); }catch(e){} };   /* hashchange komt pas later; een lui wachtende tool (S125/S126) moet er nu al zijn */
 /* Leest het eerste getal uit getoonde tekst zoals Labkit het weergeeft: 24.409 (duizendtal), 8,006 g, 2,5 × 10^8 */
 window.__n=t=>{ t=String(t).replace(/\u00a0/g,' ').replace(/\s+/g,' '); const m=t.match(/(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)(?:\s*×\s*10\^(-?\d+))?/); if(!m) return NaN; let n=Number(m[1].replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')); if(m[2]) n*=10**Number(m[2]); return n; };
 window.__el=el=>{ if(!el) return ''; const c=el.cloneNode(true); c.querySelectorAll('small,span[style*=muted]').forEach(s=>s.remove()); c.querySelectorAll('sup').forEach(s=>s.replaceWith('^'+s.textContent.replace('−','-'))); return c.textContent; };
@@ -667,7 +667,7 @@ def _(pg):
 
 @case('Standaardcurve', 'SVG-export van een grafiek', 'Zelftest: de SVG van een standaardcurve (chart), een staafgrafiek (pShow), het PCR-programma (drawProfile) en de gelcurve is geldige XML (geen parsererror) met tekst of paden, en elke grafiek-canvas die niet al een tekenbalk of eigen export heeft, heeft de SVG-knop')
 def _(pg):
-    keep = pg.evaluate("[document.getElementById('st-groups').value, document.getElementById('st-test').value]")
+    keep = pg.evaluate("(lkEnsureTool('stat'),[document.getElementById('st-groups').value, document.getElementById('st-test').value])")
     pg.evaluate("__go('stat');__set('st-groups','A: 10 12 14\\nB: 20 22 24 26');__set('st-test','anova')"); pg.wait_for_timeout(300)
     pg.evaluate("__go('curve');__set('s-preset','bradford')"); pg.wait_for_timeout(300)
     pg.evaluate("__go('pcrcyclus')"); pg.wait_for_timeout(300)
@@ -678,6 +678,8 @@ def _(pg):
     for cid in ('s-cv', 'stb-cv', 'y-cv', 'b-cv'):
         r = pg.evaluate(js, cid)
         out += [(f'{cid}: geldige XML', int(r[0] == 0), 1, 0), (f'{cid}: bevat tekst of paden', int(r[1] > 0), 1, 0)]
+    pg.evaluate("TOOLS.forEach(t=>lkEnsureTool(t))")   # S126: alle tools opzetten, de telling gaat over alle canvassen
+    pg.wait_for_timeout(600)   # de knoppenbalken komen via lkMainWatch (60 ms vertraagd)
     miss = pg.evaluate("""[...document.querySelectorAll('main canvas')].filter(c=>{ const bar=c.nextElementSibling, nx=bar&&bar.nextElementSibling;
       return !SVGSKIP.includes(c.id) && !(nx&&nx.classList.contains('pic-bar')) && !(bar&&bar.querySelector('[data-xl-svg]')); }).map(c=>c.id)""")
     n = pg.evaluate("document.querySelectorAll('main .xlbar [data-xl-svg]').length")
@@ -1168,7 +1170,7 @@ def _(pg):
 
 @case('Gelfoto-editor', 'Rf-waarde', 'Rf = looplengte vanaf slotje / afstand slotje–front; front op 400 px, band op 200 px, geen slotjesrij → 0,5')
 def _(pg):
-    v = pg.evaluate("(()=>{ const old=gfWellRows; gfWellRows=()=>[]; __set('gf-front','400'); const r=gfRf(200); gfWellRows=old; __set('gf-front',''); return r; })()")
+    v = pg.evaluate("(()=>{ lkEnsureTool('gelfoto'); const old=gfWellRows; gfWellRows=()=>[]; __set('gf-front','400'); const r=gfRf(200); gfWellRows=old; __set('gf-front',''); return r; })()")
     return [('Rf', v, 0.5, 0.0001)]
 
 
@@ -2218,7 +2220,7 @@ def _(pg):
     pg.evaluate("()=>{__sgVm.clear();__set('sg-assay','');__set('sg-ref','')}")
     return out
 
-SG_HEAD = "SampleID,rs312262906_A,rs11547464_A,rs885479_T,rs1805008_T,rs1805005_T,rs1805006_A,rs1805007_T,rs1805009_C,rs201326893_A,rs2228479_A,rs1110400_C,rs28777_C,rs16891982_C,rs12821256_G,rs4959270_A,rs12203592_T,rs1042602_T,rs1800407_A,rs2402130_G,rs12913832_T,rs2378249_C,rs12896399_T,rs1393350_T,rs683_G,rs3114908_T,rs1800414_C,rs10756819_G,rs2238289_C,rs17128291_C,rs6497292_C,rs1129038_G,rs1667394_C,rs1126809_A,rs1470608_A,rs1426654_G,rs6119471_C,rs1545397_T,rs6059655_T,rs12441727_A,rs3212355_A,rs8051733_C"
+SG_HEAD = "sampleid,rs312262906_A,rs11547464_A,rs885479_T,rs1805008_T,rs1805005_T,rs1805006_A,rs1805007_T,rs1805009_C,rs201326893_A,rs2228479_A,rs1110400_C,rs28777_C,rs16891982_C,rs12821256_G,rs4959270_A,rs12203592_T,rs1042602_T,rs1800407_A,rs2402130_G,rs12913832_T,rs2378249_C,rs12896399_T,rs1393350_T,rs683_G,rs3114908_T,rs1800414_C,rs10756819_G,rs2238289_C,rs17128291_C,rs6497292_C,rs1129038_G,rs1667394_C,rs1126809_A,rs1470608_A,rs1426654_G,rs6119471_C,rs1545397_T,rs6059655_T,rs12441727_A,rs3212355_A,rs8051733_C"
 
 @case('Chromatogram', 'HIrisPlex-S-genotypeblad: koptekst, paneelwissel en voorbeeld', 'Lijst, volgorde en te tellen allel van de 41 SNPs volgens inst/extdata/hirisplex_panels.csv van het R-pakket hirisplexr 0.1.0 (CRAN), dat de webtool van het Erasmus MC (hirisplex.erasmusmc.nl) en de handleiding volgt; HIrisPlex = de eerste 24, IrisPlex = zes SNPs. De koptekst van het sjabloon van de webtool zelf is niet gecontroleerd')
 def _(pg):
@@ -2617,6 +2619,30 @@ def _(pg):
     pg.evaluate("document.getElementById('al-pw-use').click()"); pg.wait_for_timeout(250)
     out.append(('als uitlijning geopend', 1 if pg.evaluate("__alnVm.m.seqs.join(',')") == 'AAAGGGTTT,AAA---TTT' else 0, 1, 0))
     pg.evaluate("()=>{__set('al-pw-a','');__set('al-pw-b','');__set('al-pw-mat','auto');__set('al-pw-go','10');__set('al-pw-ge','0,5');__set('al-in','')}")
+    return out
+
+@case('Alignment bekijken', 'Een paar korte sequenties uitlijnen (progressief)', 'Zelf opgesteld uit één voorouder (33 aminozuren) met een substitutie, een deletie van drie, een insertie van drie en een kortere staart; methode in grote lijnen als Clustal W (Thompson, Higgins & Gibson 1994, Nucleic Acids Res 22:4673): de rijen zonder gaten zijn de invoer, de gemeenschappelijke stukken staan in één kolom, de deletie is één gat van drie')
+def _(pg):
+    base = 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ'
+    S = [('orig', base), ('subst', base.replace('AYIAK', 'AYLAK')), ('del3', base[:12] + base[15:]), ('ins3', base[:20] + 'GGG' + base[20:]), ('kort', base[:28])]
+    fasta = '\n'.join('>' + n + '\n' + s for n, s in S)
+    pg.evaluate("__go('aln')"); pg.evaluate(ALN_OPEN, 'al-msa-d')
+    pg.evaluate("t=>__set('al-msa-in',t)", fasta)
+    pg.wait_for_function("document.getElementById('al-msa-out')", timeout=10000)
+    r = pg.evaluate("({names: __alnVm.msa.names, seqs: __alnVm.msa.seqs, note: !!document.querySelector('#al-msa-d .note')})")
+    rows = r['seqs']
+    same = all(row.replace('-', '') == s for row, (n, s) in zip(rows, S))
+    col = rows[0].find('LEERLG')
+    ins = rows[3].find('GGG')
+    dele = ''.join(c for i, c in enumerate(rows[2]) if not (ins <= i < ins + 3))
+    out = [('rijen zonder gaten = invoer', 1 if same and r['names'] == [n for n, _ in S] else 0, 1, 0),
+           ('alle rijen even lang', len(set(map(len, rows))), 1, 0),
+           ('LEERLG in één kolom', 1 if all(row.find('LEERLG') == col for row in rows[:4]) else 0, 1, 0),
+           ('deletie als één gat van drie', 1 if dele == 'MKTAYIAKQRQI---KSHFSRQLEERLGLIEVQ' else 0, 1, 0),
+           ('melding over EBI zichtbaar', 1 if r['note'] else 0, 1, 0)]
+    pg.evaluate("document.getElementById('al-msa-use').click()"); pg.wait_for_timeout(250)
+    out.append(('als uitlijning geopend', 1 if pg.evaluate("__alnVm.m.seqs.length") == 5 else 0, 1, 0))
+    pg.evaluate("()=>{__set('al-msa-in','');__set('al-in','')}")
     return out
 
 if __name__ == '__main__':

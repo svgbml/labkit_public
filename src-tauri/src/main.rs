@@ -115,6 +115,8 @@ fn gel_index(app: tauri::AppHandle, pid: String) -> Result<Vec<serde_json::Value
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // S142: updates van GitHub Releases, alleen geïnstalleerd als de handtekening klopt (sleutel in tauri.conf.json)
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![store_dir, store_read, store_write, store_delete, store_list, gel_index])
         .run(tauri::generate_context!())
         .expect("Labkit BML kon niet starten");

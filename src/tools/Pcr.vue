@@ -125,7 +125,7 @@ export default {
       preset: 'taq', rows: [], copied: ''
     };
   },
-  created() { this.loadPreset('taq'); },
+  created() { window.__pcrVm = this; this.loadPreset('taq'); },
   computed: {
     presets() { return PRESETS; },
     kitMg() { const p = PRESETS.find(q => q.v === this.preset); return p && p.mg; },

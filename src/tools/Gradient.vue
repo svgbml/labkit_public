@@ -97,6 +97,7 @@ export default {
     /* S44: een gradiënt van T_a − 6 tot T_a + 6 °C rond de startwaarde van PCR-cyclus
        (laagste T_m − 5), met T_a en ±3 °C als gewenste temperaturen */
     from() {
+      window.lkEnsureTool('pcrcyclus');
       const ta = window.__pcrcVm ? window.__pcrcVm.taAuto : NaN;
       if (!isFinite(ta)) { this.fromMsg = this.t('Vul eerst beide primers in bij PCR-cyclus.'); return; }
       const c = Math.round(ta), h = x => lkNumIn(fmt(Math.round(x * 2) / 2, 1));

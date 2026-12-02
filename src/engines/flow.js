@@ -40,6 +40,8 @@ function tableRows(m, rows) {
 
 export function apply() {
   const ms = maps(), o = own();
+  /* S126: de tools van de run staan nog niet op de pagina als ze lui wachten: eerst opzetten */
+  new Set(ms.flatMap(m => [m.from, m.to]).filter(Boolean)).forEach(t => lkEnsureTool(t));
   applying = true;
   try {
     for (const m of ms) {

@@ -15,7 +15,13 @@ function hwStats(G){ const al={}; let n=0; G.forEach(([a,b,c])=>{ n+=c; al[a]=(a
 function hwExact(S,iters=10000){ const pool=[]; S.A.forEach(a=>{ for(let k=0;k<S.al[a];k++) pool.push(a); }); const n=S.n; if(n<2) return NaN;
   const lf=k=>gammaln(k+1), score=gc=>{ let h=0, s=0; for(const k in gc){ const [a,b]=k.split('/'); if(a!==b) h+=gc[k]; s+=lf(gc[k]); } return h*Math.LN2-s; };
   const obs=score(S.gc), rnd=hwRng(1); let le=0; const idx=Object.fromEntries(S.A.map((a,i)=>[a,i])), P=pool.map(a=>idx[a]);
-  for(let it=0;it<iters;it++){ for(let i=P.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=P[i]; P[i]=P[j]; P[j]=t; } const gc={}; for(let i=0;i<P.length;i+=2){ const a=Math.min(P[i],P[i+1]), b=Math.max(P[i],P[i+1]), k=a+'/'+b; gc[k]=(gc[k]||0)+1; } if(score(gc)<=obs+1e-9) le++; }
+  /* S131: dezelfde trekkingen en dezelfde score, maar geteld in een getallenrij met vooraf berekende ln(k!) in plaats
+     van een object met tekstsleutels per permutatie (120 ms per toetsaanslag in het voorbeeld). Alleen de volgorde van
+     optellen verschilt; dat scheelt ~1e-13, ruim binnen de marge van 1e-9 in de vergelijking. */
+  const K=S.A.length, cnt=new Int32Array(K*K), LF=new Float64Array(n+1); for(let c=0;c<=n;c++) LF[c]=lf(c);
+  for(let it=0;it<iters;it++){ for(let i=P.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=P[i]; P[i]=P[j]; P[j]=t; }
+    cnt.fill(0); let h=0; for(let i=0;i<P.length;i+=2){ const a=Math.min(P[i],P[i+1]), b=Math.max(P[i],P[i+1]); cnt[a*K+b]++; if(a!==b) h++; }
+    let s=0; for(let q=0;q<cnt.length;q++) if(cnt[q]) s+=LF[cnt[q]]; if(h*Math.LN2-s<=obs+1e-9) le++; }
   return le/iters; }
 
 /* alles hierboven ook als globale naam, live (zie src/lib/global.js) */

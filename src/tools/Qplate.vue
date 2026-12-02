@@ -96,7 +96,7 @@ export default {
   watch: {
     sig() { this.regen(); }
   },
-  mounted() { this.regen(); this.draw(); },
+  mounted() { window.__qpVm = this; this.regen(); this.draw(); },
   updated() { this.draw(); },
   methods: {
     /* de ontwerper meldt een wijziging door de gebruiker (niet door regen) */

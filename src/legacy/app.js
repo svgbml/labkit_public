@@ -219,31 +219,46 @@ const TBLKEY='labkit:v1:tables';
 const TBLDEF={
   /* de rijen worden door de Vue-component (src/tools/Pcr.vue) bijgehouden; geen lk-etable, want
      de tabel heeft berekende kolommen. get/blank/inputCols zijn er voor de plak-handler. */
-  'q-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__pcrVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__pcrVm; if(m) m.pushRow(r); },
+  'q-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('pcr'); const m=window.__pcrVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('pcr'); const m=window.__pcrVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__pcrVm; return m?m.getRows():[]; }, blank:()=>['','','','µL'], inputCols:[0,1,2]},
   /* de rijen worden door de Vue-component bijgehouden; set() en push() gaan daarheen */
-  'o-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__oplosVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__oplosVm; if(m) m.pushRow(r); }},
-  'wb-tbl':{row:r=>'',num:[1,2],set:v=>{ const m=window.__wbVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__wbVm; if(m) m.pushRow(r); },
+  'o-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('oplossing'); const m=window.__oplosVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('oplossing'); const m=window.__oplosVm; if(m) m.pushRow(r); }},
+  'wb-tbl':{row:r=>'',num:[1,2],set:v=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('wb'); const m=window.__wbVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__wbVm; return m?m.getRows():[]; }, blank:()=>['','','','0'], inputCols:[0,1,2]},
-  'ol-tbl':{row:r=>'',num:[1],set:v=>{ const m=window.__olVm; if(m) m.setRows(v); },
-    push:r=>{ const m=window.__olVm; if(m) m.pushRow(r); },
+  'ol-tbl':{row:r=>'',num:[1],set:v=>{ lkEnsureTool('oligo'); const m=window.__olVm; if(m) m.setRows(v); },
+    push:r=>{ lkEnsureTool('oligo'); const m=window.__olVm; if(m) m.pushRow(r); },
     get:()=>{ const m=window.__olVm; return m?m.getRows():[]; }, blank:()=>['',''], inputCols:[0,1]}
 };
-function tblSnap(){ const out={}; Object.keys(TBLDEF).forEach(id=>{ out[id]=[...document.querySelectorAll('#'+id+' tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
-  out.reeks=reeksCounts; out.plate=Object.assign(wState(),{title:($('#w-title')||{}).value}); out.curve={model:$('#s-model').value,unit:$('#s-unit').value,blank:$('#s-blank').checked,logx:$('#s-logx').checked}; return out; }
-function tblRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
-  Object.entries(TBLDEF).forEach(([id,def])=>{ const rows=d[id]; if(!Array.isArray(rows)||!rows.length) return; const vals=rows.map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft een set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else $('#'+id+' tbody').innerHTML=vals.map(def.row).join(''); });
-  if(d.curve&&window.__curveVm) window.__curveVm.setOpts(d.curve);
-  if(d.reeks&&typeof d.reeks==='object'){ reeksCounts=d.reeks; buildReeks(); }
+function tblSnap(){ let old={}; try{ old=JSON.parse(localStorage.getItem(TBLKEY)||'{}')||{}; }catch(e){}
+  /* een tabel van een tool die nog niet is opgezet (S125) staat niet in de pagina: zijn bewaarde rijen blijven staan */
+  const out={}; Object.keys(old).forEach(id=>{ if(Array.isArray(old[id])&&!document.getElementById(id)) out[id]=old[id]; });
+  Object.keys(TBLDEF).forEach(id=>{ if(!document.getElementById(id)) return; out[id]=[...document.querySelectorAll('#'+id+' tbody tr')].map(tr=>[...tr.querySelectorAll('input:not([type=radio]):not([type=checkbox]),select')].map(e=>e.value)); });
+  out.reeks=reeksCounts;
+  /* Plaatindeling en Standaardcurve wachten tot ze open gaan (S127): dan blijft wat bewaard was staan */
+  out.plate=wPld?Object.assign(wState(),{title:($('#w-title')||{}).value}):old.plate; out.curve=$('#s-model')?{model:$('#s-model').value,unit:$('#s-unit').value,blank:$('#s-blank').checked,logx:$('#s-logx').checked}:old.curve; return out; }
+/* Alleen tabellen die op de pagina staan: een tool die nog wacht (S125–S127) krijgt zijn rijen
+   bij het opzetten via tblRestoreLate(), die lazyRun() in src/lib/bridge.js aanroept. */
+const TBLDONE=new Set();
+function tblRestoreOne(d,id){ const def=TBLDEF[id], rows=d[id]; TBLDONE.add(id); if(!def||!Array.isArray(rows)||!rows.length) return; const vals=rows.map(r=>r.map((v,i)=>def.num.includes(i)?(v===''?NaN:num(v)):v)); /* een tabel die Vue rendert geeft een set() mee: innerHTML zou Vue overschrijven */ if(def.set) def.set(vals); else $('#'+id+' tbody').innerHTML=vals.map(def.row).join(''); }
+function tblRestoreLate(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
+  Object.keys(TBLDEF).forEach(id=>{ if(!TBLDONE.has(id)&&document.getElementById(id)) tblRestoreOne(d,id); }); tblRestoreExtra(d); }
+/* de instellingen van Standaardcurve en de plaat van Plaatindeling, zodra die tool er is */
+let CURVEDONE=false, PLATEDONE=false;
+function tblRestoreExtra(d){
+  if(!CURVEDONE&&window.__curveVm){ CURVEDONE=true; if(d.curve) window.__curveVm.setOpts(d.curve); }
   /* oudere sessies bewaarden de tekst per putje apart onder pstore 'wt' en kenden geen
      vals of seed; die vorm wordt hier omgezet naar de toestand van de plaatontwerper */
-  if(d.plate&&d.plate.wells&&wPld){ const oldTxt=pstore.get().wt;
+  if(!PLATEDONE&&wPld){ PLATEDONE=true; if(d.plate&&d.plate.wells){ const oldTxt=pstore.get().wt;
     wPld.set({fmt:d.plate.fmt,wells:d.plate.wells,vals:d.plate.vals||oldTxt||{},seed:d.plate.seed,
       groups:d.plate.groups&&d.plate.groups.length?d.plate.groups:null});
-    if(d.plate.title!=null){ const el=$('#w-title'); if(el){ el.value=d.plate.title; el.dispatchEvent(new Event('input',{bubbles:true})); } } } }
+    if(d.plate.title!=null){ const el=$('#w-title'); if(el){ el.value=d.plate.title; el.dispatchEvent(new Event('input',{bubbles:true})); } } } } }
+function tblRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(TBLKEY)||'null'); }catch(e){} if(!d) return;
+  Object.keys(TBLDEF).forEach(id=>{ if(document.getElementById(id)) tblRestoreOne(d,id); });
+  tblRestoreExtra(d);
+  if(d.reeks&&typeof d.reeks==='object'){ reeksCounts=d.reeks; buildReeks(); } }
 let lastTbl='', tblDirty=false; ['input','change','click'].forEach(ev=>document.addEventListener(ev,()=>{ tblDirty=true; },true));
 setInterval(()=>{ try{ const t=JSON.stringify(tblSnap()); if(t!==lastTbl){ if(tblDirty) localStorage.setItem(TBLKEY,t); lastTbl=t; } }catch(e){} },1500);
 $('#reset-store').addEventListener('click',()=>{ try{ localStorage.removeItem(TBLKEY); }catch(e){} },true);
@@ -516,8 +531,13 @@ const REPO='svgbml/labkit_public', UPDKEY='labkit:v1:upd';
 const cmpVer=(a,b)=>{ const A=String(a).split('.').map(Number), B=String(b).split('.').map(Number); for(let i=0;i<3;i++){ const d=(A[i]||0)-(B[i]||0); if(d) return d>0?1:-1; } return 0; };
 function openExt(u){ try{ if(window.__TAURI__&&window.__TAURI__.opener){ window.__TAURI__.opener.openUrl(u).catch(()=>window.open(u,'_blank','noopener')); return; } }catch(e){} window.open(u,'_blank','noopener'); }
 function updBanner(rel){ const ver=rel.tag_name.replace(/^v/,''), bar=$('#upd-bar'), desk=!!window.__TAURI__, asset=(rel.assets||[]).find(a=>/setup\.exe$/i.test(a.name));
-  bar.innerHTML=`<b>Versie ${esc(ver)} is beschikbaar</b><span>je gebruikt ${APPVER}</span>`+(desk?(asset?`<button type="button" class="primary" data-upd="dl">Installer downloaden</button>`:''):`<button type="button" class="primary" data-upd="reload">Nu vernieuwen</button>`)+`<button type="button" data-upd="notes">Wat is er nieuw</button><button type="button" class="ghost" data-upd="later">Later</button>`;
+  bar.innerHTML=`<b>Versie ${esc(ver)} is beschikbaar</b><span>je gebruikt ${APPVER}</span>`+(desk?(window.__TAURI__.updater?`<button type="button" class="primary" data-upd="inst">${trPlain('Update installeren')}</button>`:asset?`<button type="button" class="primary" data-upd="dl">Installer downloaden</button>`:''):`<button type="button" class="primary" data-upd="reload">Nu vernieuwen</button>`)+`<button type="button" data-upd="notes">Wat is er nieuw</button><button type="button" class="ghost" data-upd="later">Later</button>`;
   bar.style.display='flex'; bar.onclick=e=>{ const k=e.target.dataset&&e.target.dataset.upd; if(!k) return;
+    /* S142: de updater haalt latest.json van de release, controleert de handtekening met de sleutel in tauri.conf.json en
+       installeert; het programma sluit daarbij en de installer start het opnieuw. Lukt het niet, dan de oude downloadlink. */
+    if(k==='inst'){ const st=$('#upd-status'), fail=()=>{ st.innerHTML=note('bad',trPlain('Installeren lukte niet. Download de installer zelf via Wat is er nieuw.')); };
+      st.innerHTML=note('info',trPlain('De update wordt gedownload en gecontroleerd. Labkit sluit daarna en start opnieuw; je invoer blijft bewaard.'));
+      window.__TAURI__.updater.check().then(u=>u?u.downloadAndInstall():fail()).catch(fail); return; }
     if(k==='dl'){ openExt(asset.browser_download_url); $('#upd-status').innerHTML=note('info','De installer wordt gedownload in je browser. Sluit Labkit, voer het bestand uit en start Labkit opnieuw; je invoer blijft bewaard.'); }
     else if(k==='reload'){ const go=()=>location.reload(); try{ navigator.serviceWorker.getRegistration().then(r=>r?r.update():null).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go,go); }catch(err){ go(); } }
     else if(k==='notes') openExt(rel.html_url);
@@ -638,6 +658,7 @@ live({
   TBLDEF: () => TBLDEF,
   tblSnap: [() => tblSnap, v => { tblSnap = v; }],
   tblRestore: [() => tblRestore, v => { tblRestore = v; }],
+  tblRestoreLate: () => tblRestoreLate,
   lastTbl: [() => lastTbl, v => { lastTbl = v; }],
   tblDirty: [() => tblDirty, v => { tblDirty = v; }],
   gammaln: [() => gammaln, v => { gammaln = v; }],

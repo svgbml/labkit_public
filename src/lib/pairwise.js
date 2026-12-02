@@ -13,6 +13,8 @@ function scorer(name) {
   const M = MATRICES[name] || MATRICES.BLOSUM62;
   return (x, y) => (M[x] || M.X)[y] ?? M.X.X;
 }
+/* dezelfde scoring voor de meervoudige uitlijning (S185, progressive.js) */
+export const pwScorer = scorer;
 const clean = s => String(s || '').toUpperCase().replace(/[^A-Z*]/g, '');
 
 /* {score, a, b (uitgelijnd, met -), a0, a1, b0, b1 (0-gebaseerd, eind exclusief), len, same, sim, gaps} */
