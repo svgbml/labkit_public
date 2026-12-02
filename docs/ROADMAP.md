@@ -7,10 +7,10 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 **Model** (last column) is the cheapest model that can do the step well, so the shared usage limit lasts longer. Done steps show "—".
 - **Haiku**: purely mechanical work, such as generated files, a fixed format to copy or a small toggle (no open steps).
 - **Sonnet**: the default. The design is settled and the step extends something that already exists, such as most rework steps (no open steps).
-- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (1 open step: S130).
-- **Opus 5.5**: only the architecture steps that everything else builds on, such as new shells and layouts, image analysis, undo, sync, lazy loading, and the alignment engine (2 open steps: S129, S133).
+- **Opus 5**: the step needs real decisions or has to stay numerically correct, such as parsers, statistics, merging tools, i18n, most gel-editor and performance steps (no open steps).
+- **Opus 5.5**: only the architecture steps that everything else builds on, such as new shells and layouts, image analysis, undo, sync, lazy loading, and the alignment engine (no open steps).
 
-**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **268 done, 3 open, 4 dropped** (S143–S146, replaced by phase 16). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
+**Total:** 275 steps (S0–S273, plus S204a) ≈ 135 hours; **270 done, 0 open, 5 dropped** (S143–S146, replaced by phase 16; S133, not needed after S129). Every chosen idea number appears in at least one step. Steps marked *(needs Sx)* depend on an earlier step.
 
 ## Where it stands (checked 2026-12-01)
 
@@ -26,7 +26,7 @@ The ideas chosen from [ideas.md](ideas.md) (the `#` numbers), planned as **steps
 | Phase 7 charts, figures and data | S80–S96 | ✅ done |
 | Phase 8 rework existing tools | S97–S116 | ✅ done (batch R3 finished 2026-11-26) |
 | Phase 9 structure and workflows | S117–S121, S273 | ✅ done (batches W1a, W1b and W2, 2026-11-26) |
-| Phase 10 performance | S122–S133 | **part done:** re-planned in F1a; S122–S128, S131, S132 ✅ (batches F1a, F1b, F1c, 2026-12-01). S129 🔨 (the gel worker is left), S130 and S133 wait for it |
+| Phase 10 performance | S122–S133 | ✅ done (re-planned in F1a; batches F1a–F1c, 2026-12-02; S133 ✖ not needed after S129) |
 | Phase 11 quality, tests and dev | S134–S142 | ✅ done (S142 desktop auto-update on 2026-12-01) |
 | Phase 12 Sanger and SNP analysis | S147–S169 | ✅ done (batches SA1a–SA4; S166 checked against the webtool 2026-12-01) |
 | Phase 13 alignment and Clustal Omega | S170–S190 | ✅ done (batches AL1–AL4; S190 and S185 on 2026-12-01) |
@@ -180,7 +180,7 @@ in order, and the *any time* batches can be slotted in when that is more useful.
 | Q2 ✅ (S142 on 2026-12-01 with the owner's signing key) | Opus 5 | S140, S142 | K3 | anything except G1a–G3 | — |
 | F1a ✅ (2026-12-01: phase 10 re-planned, S125–S127) | Opus 5.5 | **Re-plan phase 10 first** (lazy init and DOM templates may be largely solved by mounting a component only when its tool opens, which phase 16 makes possible), then S125–S127 | K3 | — | diagnosing-bugs (measure first), improve-architecture, to-tickets |
 | F1b ✅ (2026-12-01; S122–S124 needed no code after F1a, S128 one history fix) | Opus 5 | S122–S124, S128 | F1a | — | diagnosing-bugs |
-| F1c 🔨 (2026-12-01: S131, S132 ✅; S129 partly, the worker is left; S130 and S133 wait for it) | Opus 5.5 | S129–S133 (S130, S131 are Opus 5) | F1b | — | diagnosing-bugs; tdd for S132 |
+| F1c ✅ (2026-12-02: S129–S132 ✅, S133 ✖ not needed) | Opus 5.5 | S129–S133 (S130, S131 are Opus 5) | F1b | — | diagnosing-bugs; tdd for S132 |
 | **Any time (after K3): new tools, built in Vue** | | | | | |
 | SQ1 ✅ | Sonnet | S191–S193 sequence toolbox; S194 after S45 | K3 | anything | — |
 | SQ2 ✅ | Opus 5 | S195, S198, then S196, S197 (Sonnet): NCBI switch, cache, lookups | SQ1 | anything | — |
@@ -446,7 +446,7 @@ start-up that is left); S130 needs S129; S131 and S132 need S125; S133 only if S
 | S130 | 256, 263, 264 | Layered gel canvas; layout-thrash audit; passive listeners | ✅ **Measured first (2026-12-02).** **Gel canvas:** dragging a lane on the 2400 px photo (40 moves) gave 17 pointer events over 16 ms (worst 40 ms), frame gaps p95 19 ms and max 48 ms, and 45 style recalculations; `gfRender()` itself takes 0–0.4 ms. The profile showed the time in native work: every render set `width`/`height` of the on-screen canvas, which clears it and reserves its memory again (2476 × 1727 px). Now it keeps the canvas when the size is unchanged and clears it with `ctx.reset()`, which also resets the drawing state, as a resize did. After (three runs): 7–19 slow events, worst 32–40 ms, frame gaps p95 18 ms, max 42–45 ms, style recalculations 45 → 3. What is left is rasterizing the full canvas each frame; this headless test does that in software. A second, full-size canvas for the overlays would still be repainted at the same size every frame, so the two-layer split was not built, see [QUESTIONS.md](QUESTIONS.md). **Layout thrash:** one keystroke in each of the 90 tools with a text field (CDP `LayoutCount`): 2–3 layouts and under 1 ms of layout, except *qPCR-plaatindeling* with 5 layouts and 3.5 ms: every input event called `reflow()`, which rebuilds the plate designer. That now only happens when `calc.qplate()` is called without an event (opening, sharing, undo); while typing the component regenerates itself. After: 3 layouts, 1.2 ms; typing there is no longer the slowest of `INP_TOOLS`. **Passive listeners:** none to change. The two non-passive `wheel` listeners (Ctrl + wheel zoom in the gel editor, zoom in the chromatogram) need `preventDefault`; the alignment viewer's `scroll` cannot block; there are no `touchstart`/`touchmove` listeners (Pointer Events with `touch-action`). Validation 818/818 | Opus 5 |
 | S131 | 257, 258, 260, 262 | Fits in a worker (`inworker.js`); redraw only visible charts; rAF batching; canvas text cache | ✅ **Measured first (2026-12-01), then fixed the one slow spot.** Typing in every tool (90 with a text field, 3 keystrokes each, Event Timing): all ≤ 24 ms except *Hardy-Weinberg* (`hw-g`), 120 ms per keystroke, because `hwExact()` (10 000 seeded permutations) built an object with text keys per permutation and split them again to score it. Now the same draws and the same score are counted in an `Int32Array` with `ln(k!)` precomputed (`src/legacy/nt/74_hwe.js`); only the order of the additions differs (~1e-13, inside the existing 1e-9 margin). Checked against the old function on 12 data sets (the validation set, the example, 10 random ones with 2–7 alleles): identical p-values every time, 3–7× faster (example 100 → 15 ms); typing in `hw-g` 120 → 16–24 ms; validation 812/812; `hwe` added to `INP_TOOLS` in `perf_budget.py`. **Not built, by measurement:** a worker for fits (a 4PL fit on 96 points takes 0.5–1.3 ms with `lmfit()`), redrawing only visible charts (since S125–S127 a hidden tool is not mounted, so it draws nothing until opened), rAF batching and a canvas text cache (no tool other than Hardy-Weinberg was above 24 ms) | Opus 5 |
 | S132 | 259, 261, 266, 267 | Diff undo; virtual tables; throttled saves where something still saves on every keystroke; the remaining `localStorage` data that is large into IndexedDB (projects already are, S118/S273) | ✅ **Measured; nothing needed (2026-12-01).** Tables: *cDNA-synthese* (`cd-tbl`, `lk-etable`) with 100 rows types in ≤ 24 ms, with 1 000 rows in 64–72 ms (18 562 DOM nodes), both under the 100 ms budget of `perf_budget.py`; real pastes are plate-sized (96–384 rows). Virtual rows would also break what reads the table from the page (`tblSnap`, the paste handler, `rpSection`, the validation cases). Saves: one `tblSnap()` with that 1 000-row table takes 0.7 ms and runs every 1.5 s only when something changed; `persistSave` writes one field. Undo: full snapshots, at most 60 per tool (`undoRec`); two snapshots of the 1 000-row table are 15 kB, so a diff format would save memory nobody runs short of. Storage: `localStorage` holds ~13 kB on a fresh start (tables 6.6 kB, inputs 3.7 kB); gels, projects and runs are already in IndexedDB. See [QUESTIONS.md](QUESTIONS.md) for when to revisit | Opus 5.5 |
-| S133 | 268 | WebAssembly for the heaviest image steps (only if S129 isn't enough) | ⏳ Can only be judged once S129's worker is measured; the numbers so far (load of a 2400 px photo 318 ms, repeat lane detection 21–25 ms) are in the S129 row | Opus 5.5 |
+| S133 | 268 | WebAssembly for the heaviest image steps (only if S129 isn't enough) | ✖ **Not needed, by its own condition (2026-12-02).** After S129 a 2400 px photo loads with a longest main-thread task of 106–156 ms (budget 250 ms, `[gelbig]` in `perf_budget.py`), the test gel takes 39–50 ms in total (budget 1 000 ms), and dragging is limited by rasterizing the canvas, not by computation (S130). The longest step left on the main thread is *Automatisch rechtzetten* on a 2400 px photo (225 ms, on a click). WebAssembly gains roughly 1.2–2× on loops like these, needs a compiler toolchain this project and its CI do not have, and would be a second copy of numerically checked code. Reopen it if a real photo exceeds a budget; see [QUESTIONS.md](QUESTIONS.md) | Opus 5.5 |
 
 ## Phase 11: quality, tests and dev (9 steps)
 | Step | Ideas | What | Model |
@@ -714,9 +714,9 @@ end of each batch with the full check (286/286).
 
 ## What to pick up next
 
-Checked 2026-12-01. Every batch in the table is done except these:
-1. **F1c / S129**: the gel worker. The handoff note is in the S129 row. After it come S130 (layered gel canvas), and S133 only if S129's numbers ask for it.
-2. **Known bugs** below, each with the **diagnosing-bugs** skill.
+Checked 2026-12-02. Every step of the roadmap is done or dropped. What is left:
+1. **Known bugs** below, each with the **diagnosing-bugs** skill.
+2. A real signed release, to try the desktop auto-update of S142 for the first time.
 
 ## Known bugs (not fixed yet)
 
