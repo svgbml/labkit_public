@@ -30,7 +30,10 @@ export function serve(fns, scope) {
     const {id, name, args} = e.data || {};
     try {
       if (typeof fns[name] !== 'function') throw new Error('Onbekende functie in de worker: ' + name);
-      scope.postMessage({id, ok: true, v: await fns[name](...(args || []))});
+      /* een antwoord met __transfer: die buffers verhuizen naar de hoofddraad in plaats van gekopieerd te worden (S129) */
+      const v = await fns[name](...(args || [])), tr = v && v.__transfer;
+      if (tr) delete v.__transfer;
+      scope.postMessage({id, ok: true, v}, tr || []);
     } catch (x) { scope.postMessage({id, ok: false, err: String(x && x.message || x)}); }
   };
   scope.postMessage({ready: true});
@@ -46,7 +49,7 @@ function runSync(fns, name, args) {
   return new Promise((res, rej) => {
     try {
       if (typeof fns[name] !== 'function') throw new Error('Onbekende functie in de worker: ' + name);
-      Promise.resolve(fns[name](...(args || []))).then(res, rej);
+      Promise.resolve(fns[name](...(args || []))).then(v => { if (v && v.__transfer) delete v.__transfer; res(v); }, rej);
     } catch (x) { rej(x); }
   });
 }

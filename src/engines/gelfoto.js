@@ -6,6 +6,9 @@
    en worden door window.__gfRefresh bijgewerkt. Achter dit rekenwerk staan de validatiegevallen
    van de editor in tests/validate.py: niet herschrijven. */
 import {live} from '../lib/global.js';
+import {smoothPx, wellsCalc, procPixels, gelPrep} from '../lib/gelpix.js';
+import {inWorker} from '../lib/inworker.js';
+import GelWorker from '../workers/gel.worker.js?worker&inline';
 import {lkNumIn} from '../lib/bridge.js';
 import {libPut} from '../tools/gelfoto/library.js';
 
@@ -23,8 +26,11 @@ function gfSetIn(id,v){ const el=$('#'+id); if(!el) return; el.value=String(v);
      niet meer, dus doen we het hier voordat v-model de waarde overneemt */
   if(LANG==='en'&&typeof i18nValue==='function'){ el.__iv=null; el.__typed=false; i18nValue(el); }
   el.dispatchEvent(new Event('input',{bubbles:true})); }
-function gfLoadCanvas(c){ lkEnsureTool('gelfoto');   /* S127: de editor eerst opzetten als hij nog wacht */ gf.libId=null; gf.autoLadder=true; gf.ladder=0; gf.src=c; gf.persp=null; gf.ann=[]; gf.cmp=null; gf.rot90=0; gf.fine=0; gf.flip=false; gf.crop=null; gf.lanes=[]; gf.bands=[]; gf.marks=[]; gf.cache={}; gfSetIn('gf-rot',0); gfUpdate(true); }
-function gfFromImage(img){ const M=2400, s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight)); const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*s); c.height=Math.round(img.naturalHeight*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); gfLoadCanvas(c); gf.title=''; gfSetIn('gf-title',''); gf.marks=[]; let auto=false; { const bx=gfFindGel(); if(bx&&bx.w*bx.h<0.8*c.width*c.height){ gf.crop=bx; gf.cache={}; auto=true; } } gfDetectLanes(); if(gf.lanes.length>=2) gfDetectBands(); gfMarksTable(); gfStatus(`Geladen: ${img.naturalWidth} × ${img.naturalHeight} px${s<1?' (verkleind voor bewerking)':''}.`, auto?'Gel automatisch bijgesneden (Herstel toont de hele foto).':'', `${gf.lanes.length} lanen gevonden.`, 'Staat de gel scheef? Gebruik "Automatisch rechtzetten".'); }
+function gfLoadCanvas(c){ gfLoadReset(c); gfUpdate(true); }
+function gfLoadReset(c){ lkEnsureTool('gelfoto');   /* S127: de editor eerst opzetten als hij nog wacht */ gf.libId=null; gf.autoLadder=true; gf.ladder=0; gf.src=c; gf.persp=null; gf.ann=[]; gf.cmp=null; gf.rot90=0; gf.fine=0; gf.flip=false; gf.crop=null; gf.lanes=[]; gf.bands=[]; gf.marks=[]; gf.cache={}; gfSetIn('gf-rot',0); }
+async function gfFromImage(img){ const M=2400, s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight)); const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*s); c.height=Math.round(img.naturalHeight*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  gfHold=true; try{ gfLoadReset(c); }finally{ gfHold=false; }   /* het invoerevent van gf-rot zou alles al synchroon rekenen, vóór de worker */
+  await gfPrewarm(); if(gf.src!==c) return; gfUpdate(true); gf.title=''; gfSetIn('gf-title',''); gf.marks=[]; let auto=false; { const bx=gfFindGel(); if(bx&&bx.w*bx.h<0.8*c.width*c.height){ gf.crop=bx; gf.cache={}; auto=true; await gfPrewarm(); if(gf.src!==c) return; } } gfDetectLanes(); if(gf.lanes.length>=2) gfDetectBands(); gfMarksTable(); gfStatus(`Geladen: ${img.naturalWidth} × ${img.naturalHeight} px${s<1?' (verkleind voor bewerking)':''}.`, auto?'Gel automatisch bijgesneden (Herstel toont de hele foto).':'', `${gf.lanes.length} lanen gevonden.`, 'Staat de gel scheef? Gebruik "Automatisch rechtzetten".'); }
 function gfFile(f){ if(!f) return; const url=URL.createObjectURL(f); const img=new Image(); img.onload=()=>{ gfFromImage(img); URL.revokeObjectURL(url); }; img.onerror=()=>gfStatus('Dit bestand kan de browser niet openen (bijvoorbeeld TIFF). Exporteer de foto als PNG of JPG.'); img.src=url; }
 $('#gf-stage').addEventListener('dragover',e=>e.preventDefault());
 $('#gf-stage').addEventListener('drop',e=>{ e.preventDefault(); gfFile(e.dataTransfer.files[0]); });
@@ -61,19 +67,34 @@ function gfRotated(){
   x.translate(W/2,H/2); x.rotate(a); if(gf.flip) x.scale(-1,1); x.drawImage(s,-s.width/2,-s.height/2);
   gf.cache.rk=k; gf.cache.rot=c; return c;
 }
+function gfProcKey(){ return `${gf.rot90}|${gf.fine}|${gf.flip}|${JSON.stringify(gf.persp)}|${JSON.stringify(gf.crop)}|${gf.inv}|${gf.gray}|${gf.bri}|${gf.con}|${gf.chan}|${gf.lut}`; }
+/* S129: bij een grote foto (vanaf GF_PREP_MIN pixels) vult de gel-worker de bewaarde gfProc() en gfWells() voordat de
+   editor ermee rekent; die rekenen daarna gewoon synchroon verder en vinden alles al klaar. Kleine beelden (de
+   testgels) blijven op de hoofddraad, zodat er niets verandert aan wat de validatie meet. */
+const GF_PREP_MIN=1e6; let GW=null, gfHold=false;
+const gfWorker=()=>GW||(GW=inWorker(()=>new GelWorker(),{gelPrep}));
+async function gfPrewarm(){ const src=gf.src; if(!src||src.width*src.height<GF_PREP_MIN) return; const k=gfProcKey(); if(gf.cache.pk===k) return;
+  const r=gfRotated(), cr=gf.crop||{x:0,y:0,w:r.width,h:r.height}, W=Math.max(1,Math.round(cr.w)), H=Math.max(1,Math.round(cr.h));
+  let res; try{ const bm=await createImageBitmap(r); res=await gfWorker().call('gelPrep',[bm,{x:cr.x,y:cr.y,w:cr.w,h:cr.h},W,H,gfPixOpts()],[bm]); }catch(e){ return; }
+  if(gf.src!==src||gfProcKey()!==k||gf.cache.pk===k) return;   /* intussen iets veranderd: gfProc() rekent dan zelf */
+  const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').putImageData(new ImageData(res.rgba,W,H),0,0);
+  if(res.chanAuto) gf.cache.chanAuto=res.chanAuto;
+  gf.cache.pk=k; gf.cache.proc={c,w:W,h:H,sig:res.sig,darkBands:res.darkBands,clip:res.clip/(W*H)}; gf.cache.wells=res.wells; gf.cache.wellk=k; }
+function gfWorkerMode(){ return GW?GW.mode:'none'; }
+/* S129: wie de editor verlaat, houdt niet langer de gedraaide en de rechtgetrokken kopie van de hele foto vast (elk
+   breedte × hoogte × 4 bytes, bij 2400 × 1653 px 15,9 MB); terug in de editor maakt gfRotated() ze opnieuw als dat nodig is.
+   gfProc() blijft bewaard: de editor tekent er meteen weer mee. Geeft het aantal vrijgemaakte bytes. */
+function gfFreeCopies(){ const c=gf.cache; let b=0; for(const [k,kk] of [['rot','rk'],['warp','wk']]) if(c[k]&&c[k]!==gf.src){ b+=c[k].width*c[k].height*4; c[k].width=c[k].height=0; delete c[k]; delete c[kk]; } return b; }
+window.addEventListener('hashchange',()=>{ if(location.hash!=='#gelfoto'&&gf.cache) gfFreeCopies(); });
+/* de instellingen van de pixelstap, voor procPixels() hier en in de gel-worker (S129) */
+function gfPixOpts(){ return {inv:gf.inv, con:gf.con, bri:gf.bri, chan:gf.chan, gray:gf.gray, lut:gf.gray&&GF_LUTS[gf.lut]?gfLutTab(gf.lut):null}; }
 function gfProc(){
-  const k=`${gf.rot90}|${gf.fine}|${gf.flip}|${JSON.stringify(gf.persp)}|${JSON.stringify(gf.crop)}|${gf.inv}|${gf.gray}|${gf.bri}|${gf.con}|${gf.chan}|${gf.lut}`; if(gf.cache.pk===k) return gf.cache.proc;
+  const k=gfProcKey(); if(gf.cache.pk===k) return gf.cache.proc;
   const r=gfRotated(); const cr=gf.crop||{x:0,y:0,w:r.width,h:r.height};
   const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(cr.w)); c.height=Math.max(1,Math.round(cr.h)); const x=c.getContext('2d'); x.drawImage(r,cr.x,cr.y,cr.w,cr.h,0,0,c.width,c.height);
-  const id=x.getImageData(0,0,c.width,c.height), d=id.data, n=c.width*c.height, gray=new Float32Array(n);
-  const adj=v=>{ v=v/255; if(gf.inv) v=1-v; v=(v-0.5)*gf.con+0.5+gf.bri/100; return v<0?0:v>1?1:v; };
-  /* kanaal (S78): luminantie, één kleurkanaal, of automatisch het kanaal met de grootste spreiding */
-  let ch=gf.chan||'lum'; if(ch==='auto'){ let bs=-1; ['r','g','b'].forEach((q,o)=>{ let s1=0,s2=0,m=0; for(let p=0;p<n;p+=29){ const v=d[p*4+o]; s1+=v; s2+=v*v; m++; } const sd=s2/m-(s1/m)**2; if(sd>bs){ bs=sd; ch=q; } }); gf.cache.chanAuto=ch; }
-  const ci={r:0,g:1,b:2}[ch], lut=gf.gray&&GF_LUTS[gf.lut]?gfLutTab(gf.lut):null;
-  let clip=0; for(let i=0,p=0;p<n;i+=4,p++){ const l=ci==null?0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]:d[i+ci]; const g=adj(l); gray[p]=g; if((g===0||g===1)&&l>0.5&&l<254.5) clip++; if(lut){ const q=Math.round(g*255)*3; d[i]=lut[q]; d[i+1]=lut[q+1]; d[i+2]=lut[q+2]; } else if(gf.gray){ d[i]=d[i+1]=d[i+2]=g*255; } else { d[i]=adj(d[i])*255; d[i+1]=adj(d[i+1])*255; d[i+2]=adj(d[i+2])*255; } }
-  x.putImageData(id,0,0);
-  const samp=[]; for(let p=0;p<n;p+=29) samp.push(gray[p]); samp.sort((a,b)=>a-b); const med=samp[samp.length>>1];
-  const sig=new Float32Array(n); const darkBands=med>0.5; for(let p=0;p<n;p++) sig[p]=darkBands?1-gray[p]:gray[p];
+  const id=x.getImageData(0,0,c.width,c.height), d=id.data, n=c.width*c.height;
+  const px=procPixels(d,n,gfPixOpts()); if(px.chanAuto) gf.cache.chanAuto=px.chanAuto;   /* S129: zuiver, in src/lib/gelpix.js (ook in de gel-worker) */
+  x.putImageData(id,0,0); const {sig,darkBands,clip}=px;
   gf.cache.pk=k; gf.cache.proc={c,w:c.width,h:c.height,sig,darkBands,clip:clip/n}; return gf.cache.proc;
 }
 /* Verzadigde pixels van de ruwe foto (vóór helderheid/contrast), in dezelfde uitsnede als gfProc().c.
@@ -87,32 +108,16 @@ function gfSat(){
   x.putImageData(id,0,0);
   gf.cache.sk=k; gf.cache.sat={c,n,frac:n/N}; return gf.cache.sat;
 }
-function smooth(a,k){ const h=Math.max(1,Math.round(k)), n=a.length, pre=new Float64Array(n+1); for(let i=0;i<n;i++) pre[i+1]=pre[i]+a[i]; const o=new Float32Array(n); for(let i=0;i<n;i++){ const lo=Math.max(0,i-h), hi=Math.min(n-1,i+h); o[i]=(pre[hi+1]-pre[lo])/(hi-lo+1); } return o; }
+function smooth(a,k){ return smoothPx(a,k); }   /* S129: zuiver, in src/lib/gelpix.js */
 function peaks(a,minDist,minProm){ const idx=[]; for(let i=1;i<a.length-1;i++) if(a[i]>=a[i-1]&&a[i]>a[i+1]) idx.push(i);
   const prom=i=>{ let l=i,lm=a[i]; while(l>0&&a[l]<=a[i]){ l--; lm=Math.min(lm,a[l]); if(i-l>minDist*3) break; } let r=i,rm=a[i]; while(r<a.length-1&&a[r]<=a[i]){ r++; rm=Math.min(rm,a[r]); if(r-i>minDist*3) break; } return a[i]-Math.max(lm,rm); };
   const c=idx.map(i=>({i,v:a[i],p:prom(i)})).filter(o=>o.p>=minProm).sort((x,y)=>y.v-x.v); const out=[]; c.forEach(o=>{ if(out.every(q=>Math.abs(q.i-o.i)>=minDist)) out.push(o); }); return out; }
 /* kamtanden (putjes) als referentie: zoekt in de bovenste helft een strook met regelmatig herhaalde horizontale randen */
 /* S129: het resultaat hangt alleen af van gfProc(), dus het wordt onder dezelfde sleutel bewaard (elke lanedetectie
    riep dit opnieuw aan; ~110 ms op een foto van 2400 px); een kopie terug, zodat niemand de bewaarde versie wijzigt */
-function gfWells(){ const P=gfProc(); if(gf.cache.wk!==gf.cache.pk){ gf.cache.wells=gfWellsCalc(P); gf.cache.wk=gf.cache.pk; }
+function gfWells(){ const P=gfProc(); if(gf.cache.wellk!==gf.cache.pk){ gf.cache.wells=gfWellsCalc(P); gf.cache.wellk=gf.cache.pk; }   /* eigen sleutel: gf.cache.wk is die van gfWarped() */
   const b=gf.cache.wells; return b?{...b,xs:b.xs.slice()}:null; }
-function gfWellsCalc(P){ const {w}=P, g0=P.sig; if(w<40||P.h<40) return null;
-  /* alleen de bovenste helft wordt gelezen (tot rij yMax+1); vervagen met straal 2 tot yMax+3 geeft daar dezelfde
-     waarden als de hele foto vervagen (S129) */
-  const h=Math.min(P.h,Math.round(P.h*0.5)+4), H=P.h;
-  /* licht vervagen tegen ruis, dan verticale gradiënt (bovenkant/onderkant van de putjes) */
-  const bl=(src,r)=>{ const t=new Float32Array(w*h), o=new Float32Array(w*h); for(let y=0;y<h;y++){ const row=src.subarray(y*w,(y+1)*w), sm=smooth(row,r); t.set(sm,y*w); } const col=new Float32Array(h); for(let x=0;x<w;x++){ for(let y=0;y<h;y++) col[y]=t[y*w+x]; const sm=smooth(col,r); for(let y=0;y<h;y++) o[y*w+x]=sm[y]; } return o; };
-  const g=bl(g0,2), yMax=Math.round(H*0.5), x0=Math.round(w*0.03), x1=Math.round(w*0.97);
-  const Ey=(x,y)=>Math.abs(g[(y+1)*w+x]-g[(y-1)*w+x]);
-  const R=new Float32Array(yMax); for(let y=1;y<yMax;y++){ let s=0; for(let x=x0;x<x1;x++) s+=Ey(x,y); R[y]=s/(x1-x0); }
-  const Rs=smooth(R,H/150), med=[...Rs].sort((a,b)=>a-b)[yMax>>1], hb=Math.max(2,Math.round(H/60)); let best=null;
-  for(let yb=Math.max(hb+1,Math.round(H*0.04));yb<yMax-hb-1;yb++){ if(!(Rs[yb]>=Rs[yb-1]&&Rs[yb]>Rs[yb+1]&&Rs[yb]>1.5*med)) continue;
-    const C0=new Float32Array(w); for(let y=yb-hb;y<=yb+hb;y++) for(let x=1;x<w-1;x++) C0[x]+=Ey(x,y); const C=smooth(C0,w/200), srt=[...C].sort((a,b)=>a-b), lo=srt[Math.floor(w*0.1)], hi=srt[Math.floor(w*0.9)], t=lo+0.35*(hi-lo);
-    const runs=[]; let st=-1; for(let x=0;x<=w;x++){ const on=x<w&&C[x]>t; if(on&&st<0) st=x; if(!on&&st>=0){ const r=runs[runs.length-1]; if(r&&st-r[1]<w/80) r[1]=x-1; else runs.push([st,x-1]); st=-1; } }
-    const xs=runs.filter(r=>r[1]-r[0]>w/60).map(r=>(r[0]+r[1])/2); if(xs.length<3) continue;
-    const d=[]; for(let i=1;i<xs.length;i++) d.push(xs[i]-xs[i-1]); const ds=[...d].sort((a,b)=>a-b), pm=ds[ds.length>>1], ok=d.filter(v=>Math.abs(v-pm)<0.25*pm).length/d.length;
-    const xk=xs.filter((x,i)=>(i>0&&Math.abs(x-xs[i-1]-pm)<0.25*pm)||(i<xs.length-1&&Math.abs(xs[i+1]-x-pm)<0.25*pm)); const sc=ok*xk.length; if(ok>=0.6&&xk.length>=3&&(!best||sc>best.sc)) best={sc,y:yb,xs:xk,pitch:pm}; }
-  return best; }
+function gfWellsCalc(P){ return wellsCalc(P); }   /* S129: zuiver, in src/lib/gelpix.js (ook in de gel-worker) */
 function gfDetectLanes(){
   if(!gf.src) return; const P=gfProc(), {w,h,sig}=P; const prof=new Float32Array(w); const y0=Math.floor(h*0.02), y1=Math.ceil(h*0.98);
   for(let x=0;x<w;x++){ let s=0; for(let y=y0;y<y1;y++) s+=sig[y*w+x]; prof[x]=s/(y1-y0); }
@@ -439,7 +444,7 @@ function gfUpdate(){ if(!$('#gf-inv')) return;   /* de velden staan in Vue en zi
   gf.inv=$('#gf-inv').checked; gf.gray=$('#gf-gray').checked; gf.bri=+$('#gf-bri').value; gf.con=+$('#gf-con').value; gf.fine=+$('#gf-rot').value; gf.fs=+$('#gf-fs').value; gf.angAuto=$('#gf-ang').value==='auto'; gf.ang=gf.angAuto?0:+$('#gf-ang').value; gf.title=$('#gf-title').value; gf.lw=+$('#gf-lw').value; gf.ba=+(($('#gf-ba')||{}).value||0); { const c=$('#gf-chan'), l=$('#gf-lut'); if(c) gf.chan=c.value; if(l) gf.lut=l.value; } gf.ladKey=$('#gf-lad').value; gf.disp=$('#gf-unit').value; gf.unit=gf.disp==='kDa'?'kDa':'bp';
   gfMarksTable(); gfRender();
   if(gf.fine!==gfFine){ gfFine=gf.fine; clearTimeout(gfFineT); gfFineT=setTimeout(()=>{ if(gf.src) gfGeom(); },350); } }
-calc.gelfoto=e=>{ if(e&&e.target&&(e.target.closest('#gf-lanes')||e.target.closest('#gf-bt')||e.target.id==='gf-file'||e.target.id==='gf-n')) return; gfUpdate(); };
+calc.gelfoto=e=>{ if(gfHold) return; if(e&&e.target&&(e.target.closest('#gf-lanes')||e.target.closest('#gf-bt')||e.target.id==='gf-file'||e.target.id==='gf-n')) return; gfUpdate(); };
 function gfGeom(){ const had=gf.lanes.length>0, hb=gf.bands.length>0; gf.marks=[]; gfMarksTable(); if(had){ gfDetectLanes(); if(hb) gfDetectBands(); } else { gfLanesTable(); gfBandsTable(); gfRender(); } }
 function gfR90(){ gf.rot90=(gf.rot90+1)%4; gf.crop=null; gfGeom(); }
 function gfFlip(){ gf.flip=!gf.flip; gfGeom(); }
@@ -777,7 +782,13 @@ function gfEnhance(){ if(!gf.src) return; const done=[];
 
 /* ================= GELFOTO: EIWITLADDERS EN MASSA PER BAND ================= */
 const LMASS={neb100:'45 35 95 27 24 21 18 97 38 29 25 48',neb1k:'42 42 50 42 33 125 48 36 42 42',k1k13:'28 28 28 28 18 92 34 34 20 92 23 30 45',k1kp:'16 28 28 28 28 18 92 34 34 20 92 23 30 45',h100:'70 50 40 40 30 30 90 40 30 40 40',h100p:'40 70 50 40 40 30 30 90 40 30 40 40'};
+/* S129: gfRender() vraagt dit per meetlabel, en elke vraag rekende alle ladderbanden opnieuw (laneprofiel plus rolling ball);
+   zolang de invoer gelijk is, is het antwoord gelijk */
+let gfMsKey=null, gfMsVal=NaN, gfMsFn=null;
 function gfMassSlope(){ const lad=gfLadder(), ms=stNums($('#gf-lmass').value), load=num($('#gf-lload').value)||500, L=gf.lanes[gf.ladder]; if(!L||!ms.length||gf.unit!=='bp') return NaN;
+  const key=JSON.stringify([gf.cache.pk,L,gf.curve,gf.lw,gf.bands.map(b=>[b.y,b.bp]),lad,ms,load,($('#gf-bg')||{}).value,($('#gf-ball')||{}).value]); if(key===gfMsKey&&gfMsFn===gfIntensity) return gfMsVal;
+  gfMsKey=key; gfMsFn=gfIntensity; gfMsVal=gfMassSlopeCalc(lad,ms,load,L); return gfMsVal; }
+function gfMassSlopeCalc(lad,ms,load,L){
   const pairs=gf.bands.filter(b=>isFinite(b.bp)).map(b=>{ const i=lad.indexOf(Math.round(b.bp)); return i>=0&&isFinite(ms[i])?[ms[i]*load/500,gfIntensity(L.x,b.y)]:null; }).filter(Boolean);
   if(pairs.length<2) return NaN; return pairs.reduce((s,p)=>s+p[0]*p[1],0)/pairs.reduce((s,p)=>s+p[0]*p[0],0); }
 /* De hoeveelheid per ladderband verandert alleen wat er in de tabel en op de foto staat. */
@@ -908,6 +919,10 @@ live({
   gfStatus: [() => gfStatus, v => { gfStatus = v; }],
   gfSetIn: [() => gfSetIn, v => { gfSetIn = v; }],
   gfLoadCanvas: [() => gfLoadCanvas, v => { gfLoadCanvas = v; }],
+  gfLoadReset: [() => gfLoadReset, v => { gfLoadReset = v; }],
+  gfPrewarm: [() => gfPrewarm, v => { gfPrewarm = v; }],
+  gfWorkerMode: [() => gfWorkerMode, v => { gfWorkerMode = v; }],
+  gfFreeCopies: [() => gfFreeCopies, v => { gfFreeCopies = v; }],
   gfFromImage: [() => gfFromImage, v => { gfFromImage = v; }],
   gfFile: [() => gfFile, v => { gfFile = v; }],
   gfDemo: [() => gfDemo, v => { gfDemo = v; }],
