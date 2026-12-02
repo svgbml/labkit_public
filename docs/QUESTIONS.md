@@ -102,3 +102,16 @@ update again without a manual reinstall. A local `npm run dist` now needs both v
   many short or a few longer sequences through and stops only the slow mixes. Anything larger
   belongs at EBI anyway.
 - **Undo:** change `MSA_MAX_CELLS`; the unit test `grenzen` checks both sides of it.
+
+### S130: two stacked canvases for the gel editor
+- **Question:** the plan asked for a layered gel canvas: the photo on one canvas and the lanes,
+  bands and labels on a second one on top. Build that?
+- **Chosen:** no. Only the part the measurement pointed at was fixed: the on-screen canvas is no
+  longer recreated on every render (45 → 3 style recalculations while dragging a lane).
+- **Why:** what is left per frame is rasterizing a full-size canvas. A transparent overlay canvas
+  of the same size would still be repainted at that size every frame, and `gfRender()` works out
+  the margins from the labels, so the photo's position changes with them. Splitting it touches the
+  whole figure renderer for a gain the measurement does not show.
+- **Undo / later:** if dragging feels slow on a real machine, measure there (with GPU) first. The
+  split would be an overlay canvas over `#gf-cv` with `pointer-events: none`, drawn by the part of
+  `gfRender()` after `x.drawImage(P.c, Lm, T)`.

@@ -378,7 +378,10 @@ function gfRender(exportMode,scale=1,svgRec){
   if(o.integ){ const its=gfEdits(); if(its.length){ x.font=`400 ${ifs}px Segoe UI, Arial, sans-serif`; const maxw=W-2*Math.max(pad,4), gap=ifs*0.9; let row=[], w=0;
     ['Beeldbewerking:',...its].forEach(t=>{ const tw=x.measureText(t).width; if(row.length&&w+gap+tw>maxw){ intL.push(row); row=[]; w=0; } row.push({t,x:w?w+gap:0}); w=(w?w+gap:0)+tw; }); if(row.length) intL.push(row); B+=intL.length*ilh+ifs*0.3; } }
   const H=T+P.h+B;
-  c.width=Math.round(W*scale); c.height=Math.round(H*scale); x.setTransform(scale,0,0,scale,0,0);
+  /* S130: op het scherm de canvas niet bij elke tekening opnieuw maken (width/height zetten wist hem en reserveert
+     opnieuw geheugen, bij een foto van 2400 px elke muisbeweging ~17 MB); bij gelijke maat wist reset() hetzelfde */
+  { const cw=Math.round(W*scale), ch=Math.round(H*scale); if(!exportMode&&c.width===cw&&c.height===ch&&x.reset) x.reset(); else { c.width=cw; c.height=ch; } }
+  x.setTransform(scale,0,0,scale,0,0);
   /* SVG (S79): de tekst wordt niet getekend maar opgenomen (met zijn transformatie), de rest blijft de rasterafbeelding */
   if(svgRec){ x.fillText=function(t,X,Y){ svgRec.push({t:trCanvas(String(t)),x:X,y:Y,font:this.font,fill:this.fillStyle,al:this.textAlign,bl:this.textBaseline,m:this.getTransform()}); }; x.strokeText=()=>{}; }
   x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.imageSmoothingQuality='high'; x.drawImage(P.c,Lm,T); { const so=$('#gf-sat'); if(!exportMode&&so&&so.checked) x.drawImage(gfSat().c,Lm,T); }
