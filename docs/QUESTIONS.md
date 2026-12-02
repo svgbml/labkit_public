@@ -115,3 +115,14 @@ update again without a manual reinstall. A local `npm run dist` now needs both v
 - **Undo / later:** if dragging feels slow on a real machine, measure there (with GPU) first. The
   split would be an overlay canvas over `#gf-cv` with `pointer-events: none`, drawn by the part of
   `gfRender()` after `x.drawImage(P.c, Lm, T)`.
+
+### S133: WebAssembly for the gel editor
+- **Question:** build WebAssembly for the heaviest image steps?
+- **Chosen:** no, marked ✖. The step's own condition was "only if S129 isn't enough".
+- **Why:** after S129 every gel measurement is inside its budget (a 2400 px photo loads with a
+  longest task of 106–156 ms against 250 ms). WebAssembly would need a compiler toolchain that
+  neither this project nor its CI has, and a second copy of code behind the validation cases.
+- **Undo / later:** reopen S133 when a real photo crosses a budget in `tests/perf_budget.py`.
+  Start with *Automatisch rechtzetten* (225 ms on a 2400 px photo), which could also go through the
+  gel worker like the load path.
+
