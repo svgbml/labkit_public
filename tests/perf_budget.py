@@ -222,6 +222,34 @@ def gel_inp():
     ROWS.append((f'Typen (traagste: {worst[1]})', f'{worst[0]:.0f} ms', f'{INP_MS:.0f} ms'))
     return issues
 
+GEL_BIG_MS = float(os.environ.get('GEL_BIG_MS', '250'))  # S129: zonder worker ~310-340 ms hier, met worker ~110 ms
+
+def gel_big():
+    """Een foto van 2400 px (de testgel opgeschaald, zoals een telefoonfoto na gfFromImage) laden: de pixelstap en de
+    kamtanden gaan naar de gel-worker; de langste taak op de hoofddraad blijft onder GEL_BIG_MS (S129)."""
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1400, 'height': 900})
+        pg.add_init_script("try{localStorage.clear();localStorage.setItem('labkit:v1:lang','nl')}catch(e){}")
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(URL); pg.wait_for_load_state('load'); pg.evaluate("location.hash='gelfoto'"); pg.wait_for_timeout(500)
+        import base64
+        b64 = base64.b64encode((ROOT / 'tests' / 'fixtures' / 'gel_realistic.png').read_bytes()).decode()
+        r = pg.evaluate("""async (b64)=>{ const a=new Image(); a.src='data:image/png;base64,'+b64; await a.decode();
+          const c=document.createElement('canvas'); c.width=2400; c.height=Math.round(a.naturalHeight*2400/a.naturalWidth); c.getContext('2d').drawImage(a,0,0,c.width,c.height);
+          const big=new Image(); big.src=c.toDataURL('image/png'); await big.decode();
+          const lt=[]; const ob=new PerformanceObserver(l=>{ for(const e of l.getEntries()) lt.push(e.duration); }); ob.observe({type:'longtask'});
+          await gfFromImage(big); await new Promise(r=>setTimeout(r,300)); ob.disconnect();
+          return {max:Math.max(0,...lt), lanes:gf.lanes.length, mode:gfWorkerMode(), w:gf.src.width}; }""", b64)
+        b.close()
+    issues = []
+    if r['mode'] != 'worker': issues.append(f"gel-editor: worker draait niet vanaf file:// (mode {r['mode']})")
+    if r['lanes'] != 11: issues.append(f"gel-editor (2400 px): {r['lanes']} lanen (verwacht 11)")
+    if r['max'] > GEL_BIG_MS: issues.append(f"gel-editor: foto van 2400 px laden houdt de pagina {r['max']:.0f} ms vast > {GEL_BIG_MS:.0f} ms")
+    issues += ['scriptfout: ' + e for e in errs]
+    print(f"[gelbig] foto van {r['w']} px ({r['mode']}): langste taak {r['max']:.0f} ms, {r['lanes']} lanen" + ('' if issues else ', in orde'))
+    ROWS.append(('Gel-editor foto 2400 px laden, langste taak', f"{r['max']:.0f} ms", f'{GEL_BIG_MS:.0f} ms'))
+    return issues
+
 SG_GAP_MS = float(os.environ.get('SG_GAP_MS', '100'))
 
 # 20 .ab1-bestanden op de batch van het chromatogram slepen en meten hoe lang de hoofddraad
@@ -273,6 +301,7 @@ def main():
     issues += aln()
     issues += heap()
     issues += gel_inp()
+    issues += gel_big()
     issues += sanger()
     out = os.environ.get('GITHUB_STEP_SUMMARY')
     if out:
@@ -285,5 +314,6 @@ def main():
 
 if __name__ == '__main__':
     if '--sanger' in sys.argv: sanger(True); sanger(False); sys.exit(0)
+    if '--gelbig' in sys.argv: [print(i) for i in gel_big()]; sys.exit(0)
     if '--start' in sys.argv: [print(i) for i in startup()]; sys.exit(0)
     main()
