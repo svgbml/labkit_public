@@ -628,7 +628,7 @@ export default {
       const ref = this.refSeq && !this.refBig ? this.refSeq : '';
       return {batch: this.batch, ref, assay: JSON.parse(JSON.stringify(this.assayEff)), o: {het: this.hN, win: this.winN, q: this.qN}};
     },
-    btCols() { const t = this.t; return [{h: t('Monster')}, {h: t('Identiek') + ' %', num: true}].concat(this.assayEff.snps.map(s => ({h: s.rs}))); },
+    btCols() { const t = this.t; return [{h: t('Monster')}, {h: t('Identiek') + ' %', num: true}].concat(this.assayEff.snps.map(s => ({h: esc(s.rs)}))); },
     btRows() { return genotypeRows(this.bsamples, this.assayEff).map(r => r.map((v, i) => i === 1 ? (v == null ? '–' : NL(v, 1)) : esc(String(v)))); },
     ovH() { return Math.max(60, this.batch.length * 52 + 8); },
     /* ---------- HIrisPlex-S genotypeblad (S164) ---------- */
@@ -1042,9 +1042,14 @@ export default {
     async alignBatch(k) {
       const gen = this.bgen = (this.bgen || 0) + 1;
       this.bbusy = k.batch.length > 0;
-      const out = await Promise.all(k.batch.map(b => sw().call('callSample', [b.r, k.ref, k.assay, k.o])
-        .then(x => Object.assign(x, {read: b.r, id: b.id}))));
-      if (gen !== this.bgen) return;
+      /* één voor één: de worker doet ze toch na elkaar, en zo wordt niet elke read (met zijn traces) in dezelfde
+         taak gekopieerd; alle twintig tegelijk hield de pagina ~55 ms vast, 100+ ms op een trage CI-machine */
+      const out = [];
+      for (const b of k.batch) {
+        const x = await sw().call('callSample', [b.r, k.ref, k.assay, k.o]);
+        if (gen !== this.bgen) return;
+        out.push(Object.assign(x, {read: b.r, id: b.id}));
+      }
       this.bsamples = out.map(x => markRaw(x)); this.bbusy = false;
     },
     async pickSbe(e) {
@@ -1155,13 +1160,17 @@ export default {
     addSample(id, vals, notes) {
       this.hs.samples.push({id: id || this.t('Monster') + ' ' + (this.hs.samples.length + 1), vals: vals || {}, notes: notes || {}, res: {}});
     },
-    delSample(i) { this.hs.samples.splice(i, 1); },
+    delSample(i) {
+      this.hs.samples.splice(i, 1);
+      /* de keuze bij Uitkomsten blijft op hetzelfde monster, en nooit voorbij het einde */
+      if (this.rsIdx > i || this.rsIdx >= this.hs.samples.length) this.rsIdx = Math.max(0, this.rsIdx - 1);
+    },
     /* het blad van één monster uit de calls van de assay; een monster met dezelfde naam wordt vervangen */
     putSample(id, calls) {
       const {vals, notes} = autofill(calls), i = this.hs.samples.findIndex(x => x.id === id);
       if (i >= 0) this.hs.samples.splice(i, 1, {id, vals, notes, res: this.hs.samples[i].res || {}}); else this.hs.samples.push({id, vals, notes, res: {}});
     },
-    /* het .csv zoals de webtool het wil: komma's, SampleID en een kolom per SNP; zonder BOM, anders is de eerste kolomnaam niet SampleID */
+    /* het .csv zoals de webtool het wil: komma's, sampleid en een kolom per SNP; zonder BOM, anders is de eerste kolomnaam niet sampleid */
     sheetCsv() { return toCsv(this.hs.panel, this.hs.samples); },
     saveSheet() { saveBlob('hirisplex-' + this.hs.panel + '.csv', new Blob([this.sheetCsv()], {type: 'text/csv'})).catch(() => {}); },
     async copySheet() {
@@ -1172,7 +1181,7 @@ export default {
       const r = parseResultPaste(this.rsPaste);
       if (!Object.keys(r.res).length) { this.rsMsg = this.t('Er zijn ' + r.n + ' getallen gevonden; er horen er 14 te zijn, in de volgorde van de tabel.'); return; }
       this.rsMsg = ''; this.rsPaste = '';
-      this.hs.samples[this.rsIdx].res = r.res;
+      const x = this.hs.samples[this.rsIdx]; if (x) x.res = r.res;
     },
     /* een staafgrafiek per eigenschap voor het gekozen monster, in het rapport als losse figuren */
     paintRs() {

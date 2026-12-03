@@ -170,6 +170,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter') lkUnitConvert(e.tar
 /* ---------- geschiedenis per tool: eerdere invoer automatisch bewaren en met één klik terugzetten ---------- */
 const HKEY='labkit:v1:hist', HTBL={};
 $$('section.tool[data-tool]').forEach(sec=>{ const s=toolSnap(sec.dataset.tool); if(s) HTBL[s.t]=JSON.stringify(s.tb||{}); }); /* tabellen vóór het terugzetten van opgeslagen invoer = standaard */
+/* een tool die pas later opgezet wordt (S125–S127) legt zijn standaardtabellen vast bij het opzetten,
+   vóór tblRestoreLate() de bewaarde rijen terugzet (S128; lazyRun in src/lib/bridge.js) */
+function histBase(id){ if(id in HTBL) return; const s=toolSnap(id); if(s) HTBL[id]=JSON.stringify(s.tb||{}); }
 function histIsDefault(s){ for(const [k,v] of Object.entries(s.v||{})){ const el=document.getElementById(k); if(!el) continue;
     const d=el.type==='checkbox'?el.defaultChecked:el.tagName==='SELECT'?(([...el.options].find(o=>o.defaultSelected)||el.options[0]||{}).value):el.defaultValue; if(String(d)!==String(v)&&!(String(v).trim()!==''&&num(d)===num(v))) return false; } /* 0,9 en 0.9 zijn gelijk */
   return JSON.stringify(s.tb||{})===(HTBL[s.t]||'{}'); }
@@ -390,6 +393,7 @@ smpUse('qplate',names=>{ const el=$('#qp2-s'); if(!el||!names.length) return;
 
 /* alles hierboven ook als globale naam, live (zie src/lib/global.js) */
 live({
+  histBase: () => histBase,
   lkLive: () => lkLive,
   lkSay: () => lkSay,
   lkLiveT: [() => lkLiveT, v => { lkLiveT = v; }],

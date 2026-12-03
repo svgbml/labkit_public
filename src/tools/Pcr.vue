@@ -110,7 +110,7 @@ const UNITS = ['X', 'mM', 'µM', 'U/50 µL', 'µL'];
 let seq = 0;
 const mk = (n, s, f, u) => ({k: ++seq, n, s, f, u});
 /* waarden die van buiten komen (preset, delen, plakken): een getal of tekst met punt of komma */
-const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : String(x).replace('.', ','));
+const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : typeof x === 'number' ? lkNumIn(String(x).replace('.', ',')) : String(x).replace('.', ','));
 
 export default {
   name: 'Pcr',
@@ -125,7 +125,7 @@ export default {
       preset: 'taq', rows: [], copied: ''
     };
   },
-  created() { this.loadPreset('taq'); },
+  created() { window.__pcrVm = this; this.loadPreset('taq'); },
   computed: {
     presets() { return PRESETS; },
     kitMg() { const p = PRESETS.find(q => q.v === this.preset); return p && p.mg; },

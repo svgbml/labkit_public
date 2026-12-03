@@ -500,7 +500,7 @@ export default {
           H(`<b>Toetsingsgrootheid.</b> t = (x̄ − µ₀) / (s/√n) = (${g(o.m, 5)} − ${m0}) / (${g(o.sd, 4)}/√${o.n}) = <b>${f(tv, 3)}</b>`),
           H(`<b>Kritieke waarde</b> (tabel 4): t = ${txt}`),
           H(`<b>p-waarde</b> = ${pfmt(p)}`),
-          ...P.decide(rej, `Het gemiddelde van ${uv(this.nA)} wijkt significant af van ${m0}.`,
+          ...P.decide(rej, `Het gemiddelde van ${uv(esc(this.nA))} wijkt significant af van ${m0}.`,
             `Er is geen significant verschil met ${m0} aangetoond.`)]
       };
     },

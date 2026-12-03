@@ -279,6 +279,8 @@ export default {
     this.takeSharedWf();
     this.takeSharedRun();
     window.__projVm = this;
+    /* Escape sluit ook 'Werkstroom starten' en 'Werkstroom maken' als de focus nog niet in de dialoog staat */
+    document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !(this.b || this.st)) return; e.preventDefault(); if (this.b) this.b = null; else this.st = null; });
   }
 };
 </script>

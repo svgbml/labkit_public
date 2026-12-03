@@ -200,13 +200,14 @@ export default {
       const targets = [...new Set(recs.map(r => r.t))];
       if (!ref || !targets.includes(ref)) { note('bad', this.tHtml('Referentiegen niet gevonden. Gevonden targets: ' + ud(targets.join(', ')) + '.')); return; }
       const tgt = targets.find(t => t !== ref), by = {};
+      if (!tgt) { note('bad', this.tHtml('Geen doelgen gevonden, alleen de referentiegen ' + ud(ref) + '.')); return; }
       recs.forEach(r => { (by[r.s] = by[r.s] || {})[r.t] = (by[r.s][r.t] || []).concat(r.ct); });
       const rows = [];
       Object.entries(by).forEach(([s, o]) => {
         const a = o[tgt] || [], b = o[ref] || [];
         for (let i = 0; i < Math.max(a.length, b.length); i++) rows.push([s, a[i] ?? (a.length ? mean(a) : NaN), b[i] ?? (b.length ? mean(b) : NaN)]);
       });
-      const dec = v => (v == null || v === '' || (typeof v === 'number' && !isFinite(v)) ? '' : String(v).replace('.', ','));
+      const dec = v => (v == null || v === '' || (typeof v === 'number' && !isFinite(v)) ? '' : lkNumIn(String(v).replace('.', ',')));
       this.rows = rows.map(r => [String(r[0]), dec(r[1]), dec(r[2])]);
       note('info', esc(fmtNote) + this.tHtml(rows.length + ' rijen ingelezen: doelgen "' + ud(tgt) + '", referentiegen "' + ud(ref) + '".'));
     },

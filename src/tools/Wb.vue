@@ -40,7 +40,7 @@
 import {lkNumIn} from '../lib/bridge.js';
 
 const F = (x, d) => lkNumIn(fmt(x, d));
-const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : String(x).replace('.', ','));
+const val = x => (x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '' : typeof x === 'number' ? lkNumIn(String(x).replace('.', ',')) : String(x).replace('.', ','));
 const flag = c => (c === true || c === 1 || (c && c !== '0' && c !== 'false') ? '1' : '0');
 
 let seq = 0;
@@ -80,6 +80,7 @@ export default {
       return this.tHtml('relatief = (doel / laadcontrole) / gemiddelde van de controle (' + fmt(this.m.cr, 4) + ')');
     }
   },
+  created() { window.__wbVm = this; },
   mounted() { this.draw(); },
   updated() { this.draw(); },
   methods: {

@@ -87,7 +87,7 @@ export default {
       D.series.forEach((s, k) => {
         const pts = D.x.map((t, i) => [t, s.y[i] - blank]).filter(p => isFinite(p[0]) && isFinite(p[1]) && p[1] > 0); if (pts.length < 5) return;
         const th = pts.map(p => tu === 'min' ? p[0] / 60 : p[0]), y0 = pts[0][1], ly = pts.map(p => Math.log(p[1] / y0)); const Fi = fitGompertz(th, ly);
-        res.push({name: s.name, ...Fi, td: Math.log(2) / Fi.mu * 60}); const col = SERCOL[k % SERCOL.length];
+        const col = SERCOL[k % SERCOL.length]; res.push({name: s.name, ...Fi, td: Math.log(2) / Fi.mu * 60, col});
         ser.push({pts: pts.map((p, i) => [p[0], ly[i]]), color: col, name: s.name}); ser.push({fn: x => gompertz(tu === 'min' ? x / 60 : x, [Fi.A, Fi.mu, Fi.lam]), color: col, name: s.name + ' (fit)'});
         ymax = Math.max(ymax, ...ly); tmax = Math.max(tmax, ...pts.map(p => p[0]));
       });
@@ -134,7 +134,7 @@ export default {
       const cv = document.getElementById('gm-cv'), m = this.m;
       if (!cv || m.err) return;
       chart(cv, {xmin: 0, xmax: m.tmax, ymin: Math.min(0, -0.2), ymax: m.ymax * 1.1, xlabel: `tijd (${m.tu === 'min' ? 'min' : 'uur'})`, ylabel: 'ln(N/N₀)', series: m.ser,
-        legend: m.res.map((r, k) => [r.name, SERCOL[k % SERCOL.length]]), legendPos: 'br'});
+        legend: m.res.map(r => [r.name, r.col]), legendPos: 'br'});
     }
   }
 };
