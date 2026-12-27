@@ -5,7 +5,7 @@ const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './i18n-en.js?h=c6573758d3',
+  './i18n-en.js?h=cc6428283e',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'
