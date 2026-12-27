@@ -19,11 +19,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 NUM = re.compile(r'\d+(?:[.,]\d+)*')
 # t('...') of t("...") zonder aanhalingsteken of backslash erin, en zonder + erachter
-LIT = re.compile(r"""(?<![\w$.])t\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\)""")
+LIT = re.compile(r"""(?<![\w$.])(?:this\.)?t\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\)""")
 # tHtml('...'): de sleutel is de innerHTML zelf, dus < en > blijven staan
-LITH = re.compile(r"""(?<![\w$.])tHtml\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\)""")
+LITH = re.compile(r"""(?<![\w$.])(?:this\.)?tHtml\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\)""")
 # t('...' + iets ...): samengestelde tekst, alleen melden
-DYN = re.compile(r"""(?<![\w$.])t\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\+""")
+DYN = re.compile(r"""(?<![\w$.])(?:this\.)?t\(\s*(['"])((?:(?!\1)[^\\])*)\1\s*\+""")
 # {{ t('...') }} in een template telt mee via LIT; i18nHasWords: minstens twee letters
 WORDS = re.compile(r'[A-Za-zÀ-ÿ]{2,}')
 
@@ -41,8 +41,8 @@ def unescape(text):
 
 
 def key(text):
-    """Dezelfde sleutel als i18nKey() in de app: getallen worden {#}."""
-    return NUM.sub('{#}', unescape(text))
+    """Dezelfde sleutel als i18nKey() in de app: getallen worden {#}, spaties aan de rand tellen niet mee."""
+    return NUM.sub('{#}', unescape(text)).strip()
 
 
 def has_words(k):
@@ -56,7 +56,9 @@ def strip_comments(src):
 
 
 def main():
+    # sleutels staan met of zonder entiteiten (&lt; of <) in het woordenboek; beide tellen
     en = json.loads((ROOT / 'i18n' / 'en.json').read_text(encoding='utf8'))
+    en = {*en, *map(unescape, en)}
     files = sorted(f for f in [*SRC.rglob('*.js'), *SRC.rglob('*.vue')]
                    if f.name != 'main.js')
     missing, dynamic, total = [], [], 0
