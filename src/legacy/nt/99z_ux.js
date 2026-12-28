@@ -300,6 +300,7 @@ function tourGo(i){ if(i<0) return; if(i>=TOUR.length){ tourStop(); return; }
   tourAt=i; const b=tourBox(), s=TOUR[i],
     el=s.sel.split(',').map(x=>document.querySelector(x.trim())).find(e=>e&&e.offsetParent!==null);
   b.hidden=false; document.documentElement.classList.add('lk-tour-on');
+  for(const e of document.body.children) if(e!==b) e.inert=true; /* Tab blijft in de rondleiding */
   $('#lk-tour-t').textContent=trPlain(s.t); b.querySelector('.lk-tour-d').textContent=trPlain(s.d);
   b.querySelector('.lk-tour-dots').innerHTML=TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
   b.querySelector('[data-tour=prev]').disabled=i===0;
@@ -317,7 +318,7 @@ function tourGo(i){ if(i<0) return; if(i>=TOUR.length){ tourStop(); return; }
     card.style.top=Math.max(12,Math.min(innerHeight-ch-12,top))+'px'; }
   else { ring.hidden=true; card.style.cssText=`width:min(340px,calc(100% - 24px));left:50%;top:50%;transform:translate(-50%,-50%)`; }
   setTimeout(()=>nx.focus(),0); }
-function tourStop(){ const b=$('#lk-tour'); if(b) b.hidden=true; document.documentElement.classList.remove('lk-tour-on');
+function tourStop(){ const b=$('#lk-tour'); if(b){ b.hidden=true; for(const e of document.body.children) e.inert=false; } document.documentElement.classList.remove('lk-tour-on');
   tourAt=-1; if(tourKeys){ document.removeEventListener('keydown',tourKeys,true); tourKeys=null; }
   jset(TOURKEY,{v:TOURV}); }
 function tourStart(){ if(current!=='start'){ location.hash='#start'; }
