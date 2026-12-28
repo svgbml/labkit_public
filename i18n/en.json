@@ -5508,7 +5508,6 @@
 "Drempel (hoger = alleen duidelijke kolonies)": "Threshold (higher = only clear colonies)",
 "Kolonies": "Colonies",
 "Zet in de verdunningsreeks": "Put in the dilution series",
-"Elke gevonden kolonie krijgt een groene cirkel; een getal erbij betekent dat een klont als meer kolonies telt. De blauwe stippellijn is de gevonden schaal: alles daarbuiten en de rand zelf tellen niet mee. Tik op een kolonie om hem weg te halen, tik op lege agar om er een toe te voegen.": "Each colony found gets a green circle; a number next to it means a clump counts as several colonies. The dashed blue line is the dish that was found: everything outside it and the rim itself are not counted. Tap a colony to remove it, tap empty agar to add one.",
 "Code maken…": "Creating code…",
 "De camera is niet beschikbaar.": "The camera is not available.",
 "De foto was te groot om mee te sturen.": "The photo was too large to send along.",
@@ -6377,5 +6376,18 @@
 "hom.": "hom.",
 "het.": "het.",
 "niet sign.": "not sig.",
-"d = ln(B/A); verhouding = e<sup>d̄</sup>, grenzen = e<sup>d̄ ± {#}·s<sub>d</sub></sup> (Bland & Altman {#})": "d = ln(B/A); ratio = e<sup>d̄</sup>, limits = e<sup>d̄ ± {#}·s<sub>d</sub></sup> (Bland & Altman {#})"
+"d = ln(B/A); verhouding = e<sup>d̄</sup>, grenzen = e<sup>d̄ ± {#}·s<sub>d</sub></sup> (Bland & Altman {#})": "d = ln(B/A); ratio = e<sup>d̄</sup>, limits = e<sup>d̄ ± {#}·s<sub>d</sub></sup> (Bland & Altman {#})",
+"Kolonies zijn": "Colonies are",
+"lichter of donkerder dan de agar (automatisch)": "lighter or darker than the agar (automatic)",
+"lichter dan de agar": "lighter than the agar",
+"donkerder dan de agar": "darker than the agar",
+"allebei": "both",
+"Elke gevonden kolonie krijgt een groene cirkel. De blauwe stippellijn is de gevonden schaal: alles daarbuiten telt niet mee. Tik op een kolonie om hem weg te halen, tik op lege agar om er een toe te voegen.": "Each colony found gets a green circle. The dashed blue line is the dish that was found: everything outside it is not counted. Tap a colony to remove it, tap empty agar to add one.",
+"Controleer de telling: op {#} testfoto’s met {#} tot {#} kolonies, bijna allemaal bloedagar, zat de helft er meer dan {#}% naast.": "Check the count: on {#} test photos with {#} to {#} colonies, nearly all blood agar, half were more than {#}% off.",
+"Testfoto’s": "Test photos",
+"Deze foto kan niet worden geopend. Gebruik een JPG of PNG.": "This photo cannot be opened. Use a JPG or PNG.",
+"Bezig met tellen…": "Counting…",
+"Geen schaal gevonden. Maak de foto recht van boven, met de hele schaal in beeld.": "No dish found. Take the photo straight from above, with the whole dish in view.",
+"Er zijn ook {#} donkere plekken. Zijn dat kolonies, kies dan “allebei”.": "There are also {#} dark spots. If those are colonies, choose “both”.",
+"Er zijn ook {#} lichte plekken. Zijn dat kolonies, kies dan “allebei”.": "There are also {#} light spots. If those are colonies, choose “both”."
 }
